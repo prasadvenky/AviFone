@@ -32,9 +32,8 @@ class NanoSummarizer : Summarizer, TranscriptCleaner {
             maxOutputTokens = 512
         }
         val response = model.generateContent(request)
-        val text = response.candidates.firstOrNull()?.text.orEmpty()
-        Log.d(TAG, "Model answer: $text")
-        return SummaryJson.parse(text, nowMs)
+        // The answer is conversation text, so it is deliberately not logged.
+        return SummaryJson.parse(response.candidates.firstOrNull()?.text.orEmpty(), nowMs)
     }
 
     override suspend fun clean(text: String): String {

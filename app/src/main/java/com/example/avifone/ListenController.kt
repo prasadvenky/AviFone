@@ -20,7 +20,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 
-data class Headphones(val name: String, val isBluetooth: Boolean)
+/** [id] is the Android audio device id that playback is pinned to; 0 follows the default route. */
+data class Headphones(val name: String, val isBluetooth: Boolean, val id: Int = 0)
 
 data class MonitorUiState(
     /** Headphone pass-through is on. */
@@ -72,9 +73,14 @@ class ListenController private constructor(private val context: Context) {
             _state.update { it.copy(headphones = null, message = NO_HEADPHONES) }
             return
         }
-        val result = AudioEngine.setModes(listen = true, capture = _state.value.capturing)
+        val result = AudioEngine.setModes(listen = true, capture = _state.value.capturing, outputDeviceId = headphones.id)
         if (result != 0) {
-            _state.update { it.copy(running = false, message = "Could not open audio (error $result)") }
+            // The failed attempt closed every stream; bring capture back on its own.
+            val capturing = _state.value.capturing && AudioEngine.setModes(listen = false, capture = true) == 0
+            _state.update {
+                it.copy(running = false, capturing = capturing, stats = null, message = "Could not open audio (error $result)")
+            }
+            onSessionChanged()
             return
         }
         _state.update { it.copy(running = true, headphones = headphones, message = null) }
@@ -94,9 +100,16 @@ class ListenController private constructor(private val context: Context) {
      * must happen while the app is visible (see [start]).
      */
     fun setCaptureEnabled(enabled: Boolean): Boolean {
-        val result = AudioEngine.setModes(listen = _state.value.running, capture = enabled)
+        val current = _state.value
+        val result = AudioEngine.setModes(
+            listen = current.running, capture = enabled, outputDeviceId = current.headphones?.id ?: 0,
+        )
         if (result != 0) {
-            _state.update { it.copy(message = "Could not open the microphone (error $result)") }
+            // A failed open leaves no stream running, so neither feature is on any more.
+            _state.update {
+                it.copy(running = false, capturing = false, stats = null, message = "Could not open the microphone (error $result)")
+            }
+            onSessionChanged()
             return false
         }
         _state.update { it.copy(capturing = enabled) }
@@ -188,7 +201,7 @@ class ListenController private constructor(private val context: Context) {
             ?: outputs.firstOrNull { it.type in bluetoothTypes() }
             ?: return null
         val name = device.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Headphones"
-        return Headphones(name, isBluetooth = device.type in bluetoothTypes())
+        return Headphones(name, isBluetooth = device.type in bluetoothTypes(), id = device.id)
     }
 
     companion object {

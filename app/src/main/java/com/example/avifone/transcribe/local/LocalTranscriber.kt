@@ -70,7 +70,9 @@ class LocalTranscriber(
     var samplesAccepted = 0L
         private set
 
-    val isSpeechDetected: Boolean get() = vad.isSpeechDetected()
+    /** Someone is talking right now. Safe to read from any thread. */
+    @Volatile var isSpeechDetected = false
+        private set
 
     /** Replaces the text model; the old one is closed. Takes effect from the next utterance. */
     fun setRecognizer(next: TextRecognizer) {
@@ -78,6 +80,16 @@ class LocalTranscriber(
         val old = recognizer
         recognizer = next
         old.close()
+    }
+
+    /**
+     * Closes the text model, then installs the one [load] builds, so two large models are never
+     * in memory together. If [load] throws, nothing is recognised until the next replacement.
+     */
+    fun replaceRecognizer(load: () -> TextRecognizer) {
+        recognizer.close()
+        recognizer = NoRecognizer
+        recognizer = load()
     }
 
     /** Feeds 16 kHz mono audio; returns any utterances that finished. */
@@ -100,6 +112,7 @@ class LocalTranscriber(
 
     private fun feedWindow() {
         vad.acceptWaveform(window.copyOf())
+        isSpeechDetected = vad.isSpeechDetected()
         val at = (fedToVad % history.size).toInt()
         val first = minOf(WINDOW, history.size - at)
         window.copyInto(history, at, 0, first)
@@ -139,6 +152,7 @@ class LocalTranscriber(
             drain(done)
         }
         vad.flush()
+        isSpeechDetected = false
         drain(done)
         return done
     }
@@ -201,6 +215,15 @@ class LocalTranscriber(
         vad.release()
         recognizer.close()
         embeddings.release()
+    }
+
+    /** Stands in while no model is loaded. */
+    private object NoRecognizer : TextRecognizer {
+        override val modelId = ""
+        override val preRollSeconds = 0f
+        override val maxSegmentSeconds = MAX_SEGMENT_SECONDS
+        override fun transcribe(samples: FloatArray) = ""
+        override fun close() = Unit
     }
 
     companion object {

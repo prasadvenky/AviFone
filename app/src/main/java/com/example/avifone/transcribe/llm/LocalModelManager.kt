@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
@@ -112,16 +111,11 @@ class LocalModelManager(private val context: Context, private val scope: Corouti
 
     private suspend fun downloadLiteRt() {
         _state.value = LocalModelState.Downloading(partFile.length(), model.sizeBytes)
-        downloader.download(model.url, modelFile, partFile, model.sizeBytes) { bytes, total ->
+        downloader.download(
+            model.url, modelFile, partFile, model.sizeBytes, model.sha256,
+            onVerify = { _state.value = LocalModelState.Verifying },
+        ) { bytes, total ->
             _state.value = LocalModelState.Downloading(bytes, total ?: model.sizeBytes)
-        }
-        model.sha256?.let { expected ->
-            _state.value = LocalModelState.Verifying
-            val actual = withContext(Dispatchers.IO) { ResumableDownloader.sha256(modelFile) }
-            if (actual != expected) {
-                modelFile.delete()
-                throw IOException("The downloaded file didn't match its checksum; try again")
-            }
         }
         _state.value = LocalModelState.Ready
     }

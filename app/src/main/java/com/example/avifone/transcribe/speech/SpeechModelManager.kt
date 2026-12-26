@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -154,16 +155,11 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
                 continue
             }
             set(model.id, LocalModelState.Downloading(doneBefore + part.length(), total))
-            downloader.download(file.url, dest, part, file.sizeBytes) { bytes, _ ->
+            downloader.download(
+                file.url, dest, part, file.sizeBytes, file.sha256,
+                onVerify = { set(model.id, LocalModelState.Verifying) },
+            ) { bytes, _ ->
                 set(model.id, LocalModelState.Downloading(doneBefore + bytes, total))
-            }
-            file.sha256?.let { expected ->
-                set(model.id, LocalModelState.Verifying)
-                val actual = withContext(Dispatchers.IO) { ResumableDownloader.sha256(dest) }
-                if (actual != expected) {
-                    dest.delete()
-                    throw IOException("${file.name} didn't match its checksum; try again")
-                }
             }
             doneBefore += file.sizeBytes
         }
@@ -175,15 +171,20 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
         val part = File(dir, "$ARCHIVE_NAME.part")
         if (archive.length() != source.sizeBytes) {
             set(model.id, LocalModelState.Downloading(part.length(), source.sizeBytes))
-            downloader.download(source.url, archive, part, source.sizeBytes) { bytes, _ ->
+            downloader.download(
+                source.url, archive, part, source.sizeBytes, source.sha256,
+                onVerify = { set(model.id, LocalModelState.Verifying) },
+            ) { bytes, _ ->
                 set(model.id, LocalModelState.Downloading(bytes, source.sizeBytes))
             }
-        }
-        set(model.id, LocalModelState.Verifying)
-        val actual = withContext(Dispatchers.IO) { ResumableDownloader.sha256(archive) }
-        if (actual != source.sha256) {
-            archive.delete()
-            throw IOException("The download didn't match its checksum; try again")
+        } else {
+            // Left by an install that was interrupted; it was verified then, but check again.
+            set(model.id, LocalModelState.Verifying)
+            val actual = withContext(Dispatchers.IO) { ResumableDownloader.sha256(archive) }
+            if (actual != source.sha256) {
+                archive.delete()
+                throw IOException("The download didn't match its checksum; try again")
+            }
         }
         set(model.id, LocalModelState.Installing)
         withContext(Dispatchers.IO) { extract(archive, dir, source.members) }
@@ -192,7 +193,7 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
     }
 
     /** Writes just the wanted members of a tar.bz2 into [dir]; each lands via a `.tmp` rename. */
-    private fun extract(archive: File, dir: File, members: Map<String, RemoteFile>) {
+    private suspend fun extract(archive: File, dir: File, members: Map<String, RemoteFile>) {
         val remaining = members.toMutableMap()
         BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive), 1 shl 20)).use { bz ->
             TarArchiveInputStream(bz).use { tar ->
@@ -204,7 +205,7 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
                     val tmp = File(dir, wanted.name + ".tmp")
                     tmp.outputStream().use { out ->
                         while (true) {
-                            scope.ensureActive()
+                            currentCoroutineContext().ensureActive()  // Cancel and Delete stop it here
                             val n = tar.read(buffer)
                             if (n < 0) break
                             out.write(buffer, 0, n)

@@ -10,8 +10,8 @@ extern "C" {
 
 JNIEXPORT jint JNICALL
 Java_com_example_avifone_AudioEngine_nativeSetModes(JNIEnv *, jobject, jboolean listen,
-                                                    jboolean capture) {
-    return static_cast<jint>(gEngine.setModes(listen, capture));
+                                                    jboolean capture, jint outputDeviceId) {
+    return static_cast<jint>(gEngine.setModes(listen, capture, outputDeviceId));
 }
 
 JNIEXPORT jint JNICALL
@@ -26,6 +26,11 @@ Java_com_example_avifone_AudioEngine_nativeReadCapture(JNIEnv *env, jobject, jfl
 JNIEXPORT jint JNICALL
 Java_com_example_avifone_AudioEngine_nativeCaptureSampleRate(JNIEnv *, jobject) {
     return gEngine.captureSampleRate();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_example_avifone_AudioEngine_nativeCaptureDropped(JNIEnv *, jobject) {
+    return gEngine.captureDropped();
 }
 
 JNIEXPORT jboolean JNICALL

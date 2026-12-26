@@ -35,6 +35,17 @@ class SpeakerClustererTest {
     }
 
     @Test
+    fun aFifthVoiceDoesNotMoveTheVoiceModelItIsGivenTo() {
+        val voices = List(5) { voice() }
+        val c = SpeakerClusterer()
+        voices.take(4).forEach { c.assign(utterance(it), 3.0) }
+        // Without the guard, 50 long utterances would turn the nearest speaker into the fifth voice.
+        val given = List(50) { c.assign(utterance(voices[4]), 3.0) }.last()
+        assertEquals(given, c.assign(utterance(voices[4]), 3.0))
+        voices.take(4).forEachIndexed { i, v -> assertEquals("S${i + 1}", c.assign(utterance(v), 3.0)) }
+    }
+
+    @Test
     fun shortUtterancesDoNotMoveTheVoiceModel() {
         val (a, b) = Pair(voice(), voice())
         val c = SpeakerClusterer(threshold = 0.55f)

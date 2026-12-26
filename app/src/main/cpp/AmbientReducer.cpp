@@ -27,7 +27,8 @@ void AmbientReducer::prepare(float sampleRate) {
     mFloorRise = coefficientFor(4.0f);
     mGainOpen = coefficientFor(0.002f);
     mGainClose = coefficientFor(0.080f);
-    mStrength = -1;  // force coefficient refresh
+    mStrength = -1;  // force coefficient refresh,
+    mHighPassHz = 0;  // including the high-pass, whose design depends on the sample rate
     setStrength(0.5f);
     reset();
 }

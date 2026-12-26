@@ -19,7 +19,7 @@ object SummaryJson {
             .trim()
         extractObject(text)?.let { obj ->
             return ConversationSummary(
-                topic = obj.optString("topic").trim(),
+                topic = if (obj.isNull("topic")) "" else obj.optString("topic").trim(),
                 points = obj.strings("points", "keyPoints", "key_points"),
                 actionItems = obj.strings("actionItems", "action_items", "actions"),
                 updatedAtMs = nowMs,
@@ -49,7 +49,7 @@ object SummaryJson {
             when (val item = array.opt(i)) {
                 is String -> item
                 is JSONObject -> item.optString("text").ifEmpty { item.optString("point") }
-                null -> null
+                null, JSONObject.NULL -> null
                 else -> item.toString()
             }
         }.map { it.trim() }.filter { it.isNotEmpty() }

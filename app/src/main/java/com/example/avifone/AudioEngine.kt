@@ -47,12 +47,17 @@ object AudioEngine {
 
     /**
      * Opens, reconfigures or closes the streams so exactly these features run.
-     * Returns 0 on success, otherwise a negative oboe::Result code.
+     * Playback goes to the audio device with id [outputDeviceId]; 0 follows Android's
+     * default route. Returns 0 on success, otherwise a negative oboe::Result code. After a
+     * failure nothing is open.
      */
-    fun setModes(listen: Boolean, capture: Boolean): Int = nativeSetModes(listen, capture)
+    fun setModes(listen: Boolean, capture: Boolean, outputDeviceId: Int = 0): Int =
+        nativeSetModes(listen, capture, outputDeviceId)
     /** Copies captured mono samples into [dest]; returns how many. Never blocks. */
     fun readCapture(dest: FloatArray): Int = nativeReadCapture(dest)
     val captureSampleRate: Int get() = nativeCaptureSampleRate()
+    /** Captured samples lost so far because the reader fell behind. Cheap; never blocks. */
+    val captureDropped: Int get() = nativeCaptureDropped()
     val isRunning: Boolean get() = nativeIsRunning()
     fun setVolume(linearGain: Float) = nativeSetVolume(linearGain)
     fun setNoiseReduction(enabled: Boolean, strength: Float) =
@@ -61,9 +66,10 @@ object AudioEngine {
     /** True once after the audio route was lost (e.g. headphones unplugged). */
     fun consumeDisconnected(): Boolean = nativeConsumeDisconnected()
 
-    private external fun nativeSetModes(listen: Boolean, capture: Boolean): Int
+    private external fun nativeSetModes(listen: Boolean, capture: Boolean, outputDeviceId: Int): Int
     private external fun nativeReadCapture(dest: FloatArray): Int
     private external fun nativeCaptureSampleRate(): Int
+    private external fun nativeCaptureDropped(): Int
     private external fun nativeIsRunning(): Boolean
     private external fun nativeSetVolume(gain: Float)
     private external fun nativeSetNoiseReduction(enabled: Boolean, strength: Float)

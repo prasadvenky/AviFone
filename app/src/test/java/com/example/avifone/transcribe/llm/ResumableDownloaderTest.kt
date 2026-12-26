@@ -103,6 +103,25 @@ class ResumableDownloaderTest {
     }
 
     @Test
+    fun verifiesTheChecksumBeforeTheFileIsMovedIntoPlace() = runBlocking {
+        val good = File(tmp.root, "copy.bin").apply { writeBytes(data) }.let(ResumableDownloader::sha256)
+        var verifying = false
+        ResumableDownloader().download(url(), dest(), part(), data.size.toLong(), good, { verifying = true }) { _, _ -> }
+        assertTrue(verifying)
+        assertArrayEquals(data, dest().readBytes())
+
+        dest().delete()
+        try {
+            ResumableDownloader().download(url(), dest(), part(), data.size.toLong(), "0".repeat(64)) { _, _ -> }
+            fail("expected an IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("checksum"))
+        }
+        assertFalse(dest().exists())
+        assertFalse(part().exists())
+    }
+
+    @Test
     fun contentRangeTotalParses() {
         assertEquals(1000L, ResumableDownloader.contentRangeTotal("bytes 100-999/1000"))
         assertEquals(null, ResumableDownloader.contentRangeTotal("bytes 100-999/*"))

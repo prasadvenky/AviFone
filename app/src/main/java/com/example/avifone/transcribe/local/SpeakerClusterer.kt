@@ -8,8 +8,9 @@ import kotlin.math.sqrt
  * Each utterance's speaker embedding is compared (cosine similarity) with the running
  * mean of every known speaker. A match at or above [threshold] joins that speaker;
  * otherwise a new speaker is started, or — once [maxSpeakers] exist — the closest one
- * is used. Utterances shorter than [minUpdateSeconds] are labelled but don't move a
- * speaker's mean, because short embeddings are noisy.
+ * is used. Only a real match moves a speaker's mean: utterances shorter than
+ * [minUpdateSeconds] are labelled but skipped, because short embeddings are noisy, and so is
+ * a voice that was merely given to the closest speaker.
  *
  * The default threshold comes from the model evaluation: with NeMo SpeakerNet,
  * same-speaker similarity was >= 0.81 and different-speaker <= 0.35.
@@ -32,8 +33,9 @@ class SpeakerClusterer(
         val best = speakers.maxByOrNull { cosine(e, it.mean) }
         val similarity = best?.let { cosine(e, it.mean) } ?: -1f
         val nextLabel = LABELS.firstOrNull { it !in usedLabels }
+        val matched = best != null && similarity >= threshold
         val speaker = when {
-            best != null && similarity >= threshold -> best
+            matched -> best!!
             speakers.size < maxSpeakers && nextLabel != null ->
                 return Speaker(nextLabel, e.copyOf(), 1).also {
                     speakers += it
@@ -41,7 +43,7 @@ class SpeakerClusterer(
                 }.label
             else -> best ?: return LABELS.first()
         }
-        if (durationSeconds >= minUpdateSeconds) {
+        if (matched && durationSeconds >= minUpdateSeconds) {
             for (i in speaker.mean.indices) {
                 speaker.mean[i] = (speaker.mean[i] * speaker.count + e[i]) / (speaker.count + 1)
             }

@@ -22,12 +22,16 @@ class ResumableDownloader(
     /**
      * Fetches [url] into [dest] via [part]. [onProgress] gets (bytes so far, total or null)
      * a few times per second. When [expectedBytes] is given, a different final size fails.
+     * With [expectedSha256] (lower-case hex) the part is also hashed, after [onVerify] is
+     * called, and only a matching file is ever moved to [dest].
      */
     suspend fun download(
         url: String,
         dest: File,
         part: File,
         expectedBytes: Long?,
+        expectedSha256: String? = null,
+        onVerify: () -> Unit = {},
         onProgress: (bytes: Long, total: Long?) -> Unit,
     ) = withContext(Dispatchers.IO) {
         part.parentFile?.mkdirs()
@@ -92,6 +96,13 @@ class ResumableDownloader(
         if (expectedBytes != null && size != expectedBytes) {
             part.delete()
             throw IOException("Downloaded $size bytes, expected $expectedBytes")
+        }
+        if (expectedSha256 != null) {
+            onVerify()
+            if (sha256(part) != expectedSha256) {
+                part.delete()
+                throw IOException("${dest.name} didn't match its checksum; try again")
+            }
         }
         if (dest.exists()) dest.delete()
         if (!part.renameTo(dest)) throw IOException("Couldn't move ${dest.name} into place")

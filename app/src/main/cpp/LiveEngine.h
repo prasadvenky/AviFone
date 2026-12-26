@@ -47,8 +47,10 @@ public:
     };
 
     // Opens/closes/reconfigures streams so that exactly the requested features run.
-    // Reopens only when the stream layout changes or a stream died.
-    oboe::Result setModes(bool listen, bool capture);
+    // Reopens only when the stream layout or the output device changes, or a stream died.
+    // outputDeviceId pins playback to that device (the headphones), so the microphone can
+    // never come out of the loudspeaker; oboe::kUnspecified follows the default route.
+    oboe::Result setModes(bool listen, bool capture, int32_t outputDeviceId = oboe::kUnspecified);
     bool isRunning() const { return mRunning; }
 
     void setVolume(float linearGain) { mTargetGain = linearGain; }
@@ -60,6 +62,8 @@ public:
     // Copies up to maxFrames captured mono samples into dest. Never blocks.
     int32_t readCapture(float *dest, int32_t maxFrames);
     int32_t captureSampleRate() const { return mCaptureSampleRate; }
+    // Samples lost so far because the reader fell behind. Never blocks.
+    int32_t captureDropped() const { return mCaptureDropped.load(std::memory_order_relaxed); }
 
     Stats stats();
     // Returns true once after the audio device disappeared or errored.
@@ -92,6 +96,7 @@ private:
     CaptureCallback mCaptureCallback{*this};
     oboe::InputPreset mInputPreset = oboe::InputPreset::VoicePerformance;
     Mode mMode = Mode::Off;
+    int32_t mOutputDeviceId = oboe::kUnspecified;
     std::atomic<bool> mRunning{false};
     std::atomic<bool> mDisconnected{false};
 

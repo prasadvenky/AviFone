@@ -49,9 +49,8 @@ class LiteRtLmSummarizer(
             val reply = engine().createConversation(config).use { conversation ->
                 conversation.sendMessage(SummaryPrompt.truncate(transcript))
             }
-            val text = reply.text()
-            Log.d(TAG, "Model answer: $text")
-            SummaryJson.parse(text, nowMs)
+            // The answer is conversation text, so it is deliberately not logged.
+            SummaryJson.parse(reply.text(), nowMs)
         }
 
     /** The transcript text is deliberately not logged here. */

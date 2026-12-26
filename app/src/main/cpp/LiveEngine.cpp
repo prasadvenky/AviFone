@@ -31,17 +31,22 @@ const oboe::InputPreset kPresetsToTry[] = {
 };
 }  // namespace
 
-oboe::Result LiveEngine::setModes(bool listen, bool capture) {
+oboe::Result LiveEngine::setModes(bool listen, bool capture, int32_t outputDeviceId) {
     std::lock_guard<std::mutex> lock(mLock);
     const Mode wanted = listen ? Mode::Duplex : (capture ? Mode::InputOnly : Mode::Off);
     if (capture) ensureCaptureFifo();
     mCaptureEnabled = capture;
 
-    // Same layout and still alive: nothing to reopen (capture toggles on the fly).
-    if (wanted == mMode && (wanted == Mode::Off || mRunning)) return oboe::Result::OK;
+    // Same layout, same output device and still alive: nothing to reopen (capture
+    // toggles on the fly).
+    const bool sameDevice = wanted != Mode::Duplex || outputDeviceId == mOutputDeviceId;
+    if (wanted == mMode && sameDevice && (wanted == Mode::Off || mRunning)) {
+        return oboe::Result::OK;
+    }
 
     stopAll();
     if (wanted == Mode::Off) return oboe::Result::OK;
+    mOutputDeviceId = outputDeviceId;
     mDisconnected = false;
 
     oboe::Result result = wanted == Mode::Duplex ? startDuplex() : startInputOnly();
@@ -152,6 +157,7 @@ oboe::Result LiveEngine::openDuplexStreams() {
             ->setChannelConversionAllowed(true)
             ->setUsage(oboe::Usage::Media)
             ->setContentType(oboe::ContentType::Music)
+            ->setDeviceId(mOutputDeviceId)
             ->setDataCallback(this)
             ->setErrorCallback(this);
     oboe::Result result = outBuilder.openStream(mOutput);
@@ -204,7 +210,6 @@ oboe::Result LiveEngine::openDuplexStreams() {
 }
 
 void LiveEngine::closeStreams() {
-    mTuner.reset();
     if (mOutput) {
         mOutput->close();
         mOutput.reset();
@@ -213,6 +218,8 @@ void LiveEngine::closeStreams() {
         mInput->close();
         mInput.reset();
     }
+    // Only after the output is closed: until then its callback may still be tuning.
+    mTuner.reset();
 }
 
 oboe::DataCallbackResult LiveEngine::onAudioReady(oboe::AudioStream *stream, void *audioData,

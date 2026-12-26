@@ -161,8 +161,6 @@ def run_clip(vad, rec, audio, pre_roll=0.0):
     # A second of silence first, like the pause before someone speaks in the live app: the VAD
     # then places the segment start a little before the speech, as it does on the phone.
     audio = np.concatenate([np.zeros(SAMPLE_RATE, dtype=np.float32), audio])
-    # A second of silence first, like the pause before someone speaks in the live app.
-    audio = np.concatenate([np.zeros(SAMPLE_RATE, dtype=np.float32), audio])
     pad = (-len(audio)) % WINDOW
     if pad:
         audio = np.concatenate([audio, np.zeros(pad, dtype=np.float32)])

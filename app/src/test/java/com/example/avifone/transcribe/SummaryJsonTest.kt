@@ -19,6 +19,14 @@ class SummaryJsonTest {
     }
 
     @Test
+    fun jsonNullsAreNotShownAsTheWordNull() {
+        val s = SummaryJson.parse("""{"topic": null, "points": ["Cut travel", null], "actionItems": null}""", nowMs = 0)
+        assertEquals("", s.topic)
+        assertEquals(listOf("Cut travel"), s.points)
+        assertTrue(s.actionItems.isEmpty())
+    }
+
+    @Test
     fun stripsFencesAndSurroundingProse() {
         val s = SummaryJson.parse(
             "Here is the summary:\n```json\n{\"topic\": \"Budget\", \"points\": [\"Cut travel\"], \"actionItems\": []}\n```\nHope this helps!",

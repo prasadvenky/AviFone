@@ -246,7 +246,8 @@ class TranscriptionController private constructor(private val context: Context) 
         if (current.modelId == model.id && (model.builtIn || loadedLanguage == _state.value.speechLanguage)) return
         _state.update { it.copy(loadingModels = true) }
         try {
-            engine.setRecognizer(loadRecognizer())
+            // The old model is closed first: two large ones don't fit in memory together.
+            engine.replaceRecognizer(::loadRecognizer)
         } finally {
             _state.update { it.copy(loadingModels = false) }
         }
@@ -254,7 +255,15 @@ class TranscriptionController private constructor(private val context: Context) 
 
     /** Applies a model/language change to a transcriber that already exists; pump() handles the rest. */
     private fun applyRecognizer() {
-        scope.launch(speechThread) { transcriber?.let(::ensureRecognizer) }
+        scope.launch(speechThread) {
+            try {
+                transcriber?.let(::ensureRecognizer)
+            } catch (e: Exception) {
+                // Even the built-in model failed; the next change or Start tries again.
+                Log.e(TAG, "Couldn't load speech models", e)
+                _state.update { it.copy(message = "Couldn't load the speech models: ${e.message}") }
+            }
+        }
     }
 
     fun giveConsent() {
@@ -296,7 +305,8 @@ class TranscriptionController private constructor(private val context: Context) 
         summaryJob = scope.launch {
             while (isActive) {
                 delay(SUMMARY_INTERVAL_MS)
-                summarizeIfChanged()
+                // Its own job: Stop cancels this timer, not a summary that is being written.
+                scope.launch { summarizeIfChanged() }
             }
         }
     }
@@ -335,10 +345,15 @@ class TranscriptionController private constructor(private val context: Context) 
         summaryJob?.cancel()
         summaryJob = null
         _state.update {
-            it.copy(transcribing = false, speechActive = false, micLevel = 0f, micSilent = false, audioDropped = false)
+            it.copy(
+                transcribing = false, loadingModels = false, speechActive = false,
+                micLevel = 0f, micSilent = false, audioDropped = false,
+            )
         }
         scope.launch {
             pump?.join()
+            // A periodic summary may be in flight; the final one must cover the last lines too.
+            _state.first { !it.summarizing }
             summarizeIfChanged()
         }
     }
@@ -383,7 +398,13 @@ class TranscriptionController private constructor(private val context: Context) 
         val chunks = Channel<FloatArray>(Channel.UNLIMITED)
         val decoder = scope.launch(speechThread) {
             for (chunk in chunks) {
-                val done = engine.accept(chunk)
+                val done = try {
+                    engine.accept(chunk)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Speech decoding failed", e)
+                    _state.update { it.copy(message = "Speech recognition failed: ${e.message}") }
+                    emptyList()
+                }
                 if (done.isNotEmpty()) withContext(Dispatchers.Main.immediate) { add(done) }
             }
         }
@@ -391,7 +412,7 @@ class TranscriptionController private constructor(private val context: Context) 
         val readBuffer = FloatArray(READ_BLOCK)
         var resampler: Resampler? = null
         var lastSoundMs = sessionStartMs
-        val droppedBefore = AudioEngine.stats().captureDropped
+        val droppedBefore = AudioEngine.captureDropped
         try {
             while (true) {
                 var peak = 0f
@@ -413,7 +434,7 @@ class TranscriptionController private constructor(private val context: Context) 
                         speechActive = engine.isSpeechDetected,
                         micLevel = peak,
                         micSilent = now - lastSoundMs > SILENT_AFTER_MS,
-                        audioDropped = AudioEngine.stats().captureDropped > droppedBefore,
+                        audioDropped = AudioEngine.captureDropped > droppedBefore,
                     )
                 }
                 delay(PUMP_INTERVAL_MS)
@@ -422,7 +443,13 @@ class TranscriptionController private constructor(private val context: Context) 
             chunks.close()
             withContext(NonCancellable) {
                 decoder.join()  // everything read so far is decoded before the flush
-                add(withContext(speechThread) { engine.flush() })
+                val last = try {
+                    withContext(speechThread) { engine.flush() }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Speech decoding failed", e)
+                    emptyList()
+                }
+                add(last)
             }
         }
     }
@@ -509,6 +536,11 @@ class TranscriptionController private constructor(private val context: Context) 
     private fun publish() {
         if (transcript.prune(System.currentTimeMillis())) transcriptVersion++
         val lines = transcript.all
+        if (cleanupDone.size + cleanupFailures.size > lines.size) {  // forget lines that are gone
+            val ids = lines.mapTo(HashSet()) { it.id }
+            cleanupDone.retainAll(ids)
+            cleanupFailures.keys.retainAll(ids)
+        }
         val speakers = lines.map { it.speaker }.distinct().associateWith { label ->
             registry.speaker(label).let { SpeakerInfo(it.label, it.name, it.colorIndex) }
         }
