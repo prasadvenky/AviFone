@@ -2,9 +2,19 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Repository layout
+
+Two native apps with the same features live side by side, sharing no code at build time:
+
+- **`android/`**: the original Kotlin/Compose app. Everything below up to "iOS app" describes it, and its paths and commands are relative to `android/`.
+- **`ios/`**: the SwiftUI port; see "iOS app" at the end.
+- `tools/`, `design/`, `.claude/`: shared, at the root.
+
+The C++ `AmbientReducer`, the prompts, the transcript and speaker rules, and the model pins exist in both. When you change one side, port the change to the other.
+
 ## What this is
 
-AviFone is an Android app with a bottom navigation bar of three destinations:
+AviFone is an app with a bottom navigation bar of three destinations:
 
 - **Listen** plays the phone microphone live into headphones with minimal latency and jitter. It has a volume slider and an optional zero-latency ambient-sound reducer.
 - **Transcribe** (Conversation) transcribes the microphone **on the device** (sherpa-onnx), shows up to 4 speakers in different colors, and keeps a summary of the last 15 minutes. The speech model is chosen in Settings: Moonshine tiny (English, bundled) or one downloaded on first use: **Nemotron 3.5 streaming 0.6B (the default; 40 languages incl. Hindi)**, Whisper small or Whisper large-v3-turbo. Everything runs locally: summaries use Gemini Nano (ML Kit) where the phone has it, otherwise a Qwen3 0.6B model that the app downloads once and runs with LiteRT-LM. There is no account and no cloud service; the network is only used to download models. Keep it that way.
@@ -20,6 +30,7 @@ Branches: `main` carries the current app (4.2; fully local since 4.0: Cloud AI, 
 The SDK, NDK, CMake and Android Studio live in the user's home directory and are installed by `./setup-android-dev.sh`, which needs no root and is safe to re-run. Gradle must run on Android Studio's bundled JDK:
 
 ```bash
+cd android
 export JAVA_HOME=~/Android/android-studio/jbr ANDROID_HOME=~/Android/Sdk
 ./gradlew assembleDebug            # debug APK (native code unoptimized)
 ./gradlew assembleRelease          # optimized; signed with the local debug key
@@ -115,3 +126,25 @@ Couplings to keep in sync:
 - The emulator mic is silent unless it is launched with `-allow-host-audio`. With that flag it uses the host's default mic and its output goes to the host speakers, which howls. For audible demos, point it at a PulseAudio null-sink monitor playing a test file (`PULSE_SOURCE=<sink>.monitor`). Shut the emulator down before unloading the sink, or it falls back to the real mic.
 - Emulator latency (~145 ms, 960-frame bursts, no MMAP) says nothing about real devices.
 - Bluetooth output is allowed but adds 100–300 ms; the UI warns about it.
+
+## iOS app
+
+Swift 6, SwiftUI, iOS 26+. `ios/README.md` has the folder layout, signing setup and the simulator's demo launch arguments. Commands, from `ios/`:
+
+```bash
+D='platform=iOS Simulator,name=iPhone 18 Pro'
+xcodebuild build -project AviFone.xcodeproj -scheme AviFone -destination "$D"
+xcodebuild test  -project AviFone.xcodeproj -scheme AviFone -destination "$D"
+xcodebuild test  -project AviFone.xcodeproj -scheme AviFone -destination "$D" -only-testing:SpeechEngineTests
+```
+
+- **Project file.** The app, widget, shared and test folders are file-system synchronized: a new Swift file there needs no project edit. Build settings live only in `Config/*.xcconfig`. The package is iOS-only (SwiftPM can't unpack the macOS ONNX Runtime), so its tests run in the simulator, not with `swift test`.
+- **`AudioCore/LiveEngine`** mirrors the Android engine's modes (Duplex, InputOnly, Off) on one RemoteIO unit; `LiveKernel` is the DSP and is testable without audio hardware. The real-time rules are the same: no locks, allocation or logging in the callbacks.
+- **`ListenController`** is the only owner of the `AVAudioSession`. The route-change observer mutes at once on iOS's own thread, before anything reaches the main actor; keep that, it prevents howling when headphones are unplugged. Interruptions (calls) pause both features and resume them.
+- **`SpeechService`** is an actor on its own serial queue because sherpa-onnx blocks and isn't thread-safe. Its methods never suspend, so calls can't interleave. `LiteRTTextModel` works the same way.
+- **`TranscriptionController`** starts reading the microphone before the models are loaded and decodes from an unbounded queue. `SessionClock` keeps line times right across interruptions.
+- **LiteRT-LM uses the CPU only**: iOS kills GPU work in the background. Qwen3 0.6B needs its own cleanup prompt with the examples as chat turns (`LiteRTTextModel.clean`); with Android's prompt it repeated the examples.
+- **`LLMCatalog` pins a Hugging Face commit**, not `main`: the file on `main` was replaced on 2026-10-31.
+- **Never put `.textSelection` on a `List` row that has buttons**: it swallows their taps.
+- **Speech models** come from `scripts/fetch-speech-models.sh` (a build phase; cache in `ios/.speech-models/`). Its pins must match `speechPins` in `android/app/build.gradle.kts`.
+- The simulator can't test latency, headphones, Bluetooth, interruptions or background limits. Use a phone for those.

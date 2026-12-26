@@ -1,0 +1,593 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AF11D29B8A2164D030F90FB0 /* AviFoneKit in Frameworks */ = {isa = PBXBuildFile; productRef = AFCBCA73C91934B2F9ABB481 /* AviFoneKit */; };
+		AF17A366FB08049EF30E6858 /* conversation4_16k.wav in Resources */ = {isa = PBXBuildFile; fileRef = AF41DE2E9025460253F0F6E7 /* conversation4_16k.wav */; };
+		AF8A885321BA3B7EE6036ECA /* conversation4_16k.wav in Resources */ = {isa = PBXBuildFile; fileRef = AF41DE2E9025460253F0F6E7 /* conversation4_16k.wav */; };
+		AFBCC3A5D6AFAF74BED9D6EE /* AviFoneWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AF9E695EB71763010F786EE9 /* AviFoneWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AF136227B4568812814D1DDC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AF633579642D79D259F3001E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AF173FEB50ADBA89A6C8F193;
+			remoteInfo = AviFone;
+		};
+		AF36029358664A49D9B7A392 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AF633579642D79D259F3001E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AF173FEB50ADBA89A6C8F193;
+			remoteInfo = AviFone;
+		};
+		AFA1CEED7AFFB4EB38E46523 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AF633579642D79D259F3001E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AF4B3C902707F06D4F83A190;
+			remoteInfo = AviFoneWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AFCFFF27C96089B93150F355 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			name = "Embed Foundation Extensions";
+			files = (
+				AFBCC3A5D6AFAF74BED9D6EE /* AviFoneWidgets.appex in Embed Foundation Extensions */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		AF017D9AFD2DEB626C6AB559 /* fetch-speech-models.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "fetch-speech-models.sh"; path = "scripts/fetch-speech-models.sh"; sourceTree = "<group>"; };
+		AF19EEEBB3375D7F6CF8EADA /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		AF1B4394383AB13905BCE1B1 /* UITests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = UITests.xcconfig; sourceTree = "<group>"; };
+		AF1C0D897238014140DBA715 /* AviFoneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AviFoneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF34CAE3A3F3D2E4FCC9338D /* AviFoneUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AviFoneUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF41DE2E9025460253F0F6E7 /* conversation4_16k.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = conversation4_16k.wav; path = Packages/AviFoneKit/Tests/SpeechEngineTests/Fixtures/conversation4_16k.wav; sourceTree = "<group>"; };
+		AF45084A48953C269CEA43CE /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		AF55BB274471E508DFB02241 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		AF7B9D3ADFACBD2DB9D1AE38 /* Tests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Tests.xcconfig; sourceTree = "<group>"; };
+		AF9152F5F3EB21680C9B9022 /* AviFone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AviFone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF9E695EB71763010F786EE9 /* AviFoneWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AviFoneWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AFBD8327F1830A2229997FD2 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		AFDCC88790DE4BFFFD22CDBD /* Widgets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Widgets.xcconfig; sourceTree = "<group>"; };
+		AFFEC43B9AD747C2C58A544B /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		AF00000000000000000000A1 /* AviFoneKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = AviFoneKit; path = Packages/AviFoneKit; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AF0485B3574D213102886B9D /* Exceptions for "AviFone" folder in "AviFone" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AF173FEB50ADBA89A6C8F193 /* AviFone */;
+		};
+		AFB6B5B9CA04DB7C88BB2C95 /* Exceptions for "AviFoneWidgets" folder in "AviFoneWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AF4B3C902707F06D4F83A190 /* AviFoneWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		AF0B4194AB76D85433B94F3B /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		AF45135723C592742D3896BF /* AviFoneTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AviFoneTests;
+			sourceTree = "<group>";
+		};
+		AF91F674A8FC7790E3FF6A66 /* AviFoneUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AviFoneUITests;
+			sourceTree = "<group>";
+		};
+		AF9BF13CC3A1BDAC6D0F89AD /* AviFone */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AF0485B3574D213102886B9D /* Exceptions for "AviFone" folder in "AviFone" target */,
+			);
+			path = AviFone;
+			sourceTree = "<group>";
+		};
+		AFA567D0C311423C545D0AD3 /* AviFoneWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AFB6B5B9CA04DB7C88BB2C95 /* Exceptions for "AviFoneWidgets" folder in "AviFoneWidgets" target */,
+			);
+			path = AviFoneWidgets;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AF0622C9826A94C02081D0DB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF11D29B8A2164D030F90FB0 /* AviFoneKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AF7323051C2A9998AC03424A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFD4DBF8973D99730899276A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFE7747B6D5E318B8114657C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AF21EF75E74031B656F72DE6 /* Scripts */ = {
+			isa = PBXGroup;
+			children = (
+				AF017D9AFD2DEB626C6AB559 /* fetch-speech-models.sh */,
+			);
+			name = Scripts;
+			sourceTree = "<group>";
+		};
+		AF711BB26E7E0C1C0F61E325 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AF9152F5F3EB21680C9B9022 /* AviFone.app */,
+				AF9E695EB71763010F786EE9 /* AviFoneWidgets.appex */,
+				AF1C0D897238014140DBA715 /* AviFoneTests.xctest */,
+				AF34CAE3A3F3D2E4FCC9338D /* AviFoneUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AF9D04B7892FCB915BF4CB11 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				AF45084A48953C269CEA43CE /* Base.xcconfig */,
+				AFFEC43B9AD747C2C58A544B /* Debug.xcconfig */,
+				AF19EEEBB3375D7F6CF8EADA /* Release.xcconfig */,
+				AFBD8327F1830A2229997FD2 /* App.xcconfig */,
+				AFDCC88790DE4BFFFD22CDBD /* Widgets.xcconfig */,
+				AF7B9D3ADFACBD2DB9D1AE38 /* Tests.xcconfig */,
+				AF1B4394383AB13905BCE1B1 /* UITests.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		AFBA444E9C81556631DF1E04 /* Test Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				AF41DE2E9025460253F0F6E7 /* conversation4_16k.wav */,
+			);
+			name = "Test Fixtures";
+			sourceTree = "<group>";
+		};
+		AFDC76E9F0C0006E8F919E0C = {
+			isa = PBXGroup;
+			children = (
+				AF55BB274471E508DFB02241 /* README.md */,
+				AF9BF13CC3A1BDAC6D0F89AD /* AviFone */,
+				AFA567D0C311423C545D0AD3 /* AviFoneWidgets */,
+				AF0B4194AB76D85433B94F3B /* Shared */,
+				AF45135723C592742D3896BF /* AviFoneTests */,
+				AF91F674A8FC7790E3FF6A66 /* AviFoneUITests */,
+				AF00000000000000000000A1 /* AviFoneKit */,
+				AF9D04B7892FCB915BF4CB11 /* Config */,
+				AF21EF75E74031B656F72DE6 /* Scripts */,
+				AFBA444E9C81556631DF1E04 /* Test Fixtures */,
+				AF711BB26E7E0C1C0F61E325 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AF173FEB50ADBA89A6C8F193 /* AviFone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFFC5D7F5E8ED99501BF4384 /* Build configuration list for PBXNativeTarget "AviFone" */;
+			buildPhases = (
+				AF713D3DFEF160640FDE3B47 /* Sources */,
+				AF0622C9826A94C02081D0DB /* Frameworks */,
+				AFDC8307682BC14417137E22 /* Resources */,
+				AF16795633E2C1543064A3AD /* Bundle speech models */,
+				AFCFFF27C96089B93150F355 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AF80B9B5EAD70BCCD2C4C31E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AF9BF13CC3A1BDAC6D0F89AD /* AviFone */,
+				AF0B4194AB76D85433B94F3B /* Shared */,
+			);
+			name = AviFone;
+			packageProductDependencies = (
+				AFCBCA73C91934B2F9ABB481 /* AviFoneKit */,
+			);
+			productName = AviFone;
+			productReference = AF9152F5F3EB21680C9B9022 /* AviFone.app */;
+			productType = "com.apple.product-type.application";
+		};
+		AF4B3C902707F06D4F83A190 /* AviFoneWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AF03F5922D3235A4DA525DE6 /* Build configuration list for PBXNativeTarget "AviFoneWidgets" */;
+			buildPhases = (
+				AFB328583512AFC7A0D91FFD /* Sources */,
+				AFD4DBF8973D99730899276A /* Frameworks */,
+				AFAC854F5EFC2AF07AF63903 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AFA567D0C311423C545D0AD3 /* AviFoneWidgets */,
+				AF0B4194AB76D85433B94F3B /* Shared */,
+			);
+			name = AviFoneWidgets;
+			packageProductDependencies = (
+			);
+			productName = AviFoneWidgets;
+			productReference = AF9E695EB71763010F786EE9 /* AviFoneWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AF98EA24C61A5CB472C2889D /* AviFoneUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFCA28649AD93914EA6035B4 /* Build configuration list for PBXNativeTarget "AviFoneUITests" */;
+			buildPhases = (
+				AF77C27B0612BF5669596D11 /* Sources */,
+				AF7323051C2A9998AC03424A /* Frameworks */,
+				AFB61A59F9678D62A7057AA0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AFED2A660C366F8D1B0ECDEE /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AF91F674A8FC7790E3FF6A66 /* AviFoneUITests */,
+			);
+			name = AviFoneUITests;
+			packageProductDependencies = (
+			);
+			productName = AviFoneUITests;
+			productReference = AF34CAE3A3F3D2E4FCC9338D /* AviFoneUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		AFBF7CCAB90F7B05C2595D34 /* AviFoneTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFC41EDC42B9D3D2958682F9 /* Build configuration list for PBXNativeTarget "AviFoneTests" */;
+			buildPhases = (
+				AFC678F3AC207466E1B1BEC9 /* Sources */,
+				AFE7747B6D5E318B8114657C /* Frameworks */,
+				AF0778524486A186736EAAA0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AFE18D50B65A179DC742189A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AF45135723C592742D3896BF /* AviFoneTests */,
+			);
+			name = AviFoneTests;
+			packageProductDependencies = (
+			);
+			productName = AviFoneTests;
+			productReference = AF1C0D897238014140DBA715 /* AviFoneTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AF633579642D79D259F3001E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					AFBF7CCAB90F7B05C2595D34 = {
+						TestTargetID = AF173FEB50ADBA89A6C8F193;
+					};
+					AF98EA24C61A5CB472C2889D = {
+						TestTargetID = AF173FEB50ADBA89A6C8F193;
+					};
+				};
+			};
+			buildConfigurationList = AF9B2E7601E1E7A4FC8BF6B6 /* Build configuration list for PBXProject "AviFone" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AFDC76E9F0C0006E8F919E0C;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AF4FF15B936B8851E2CAA578 /* XCLocalSwiftPackageReference "Packages/AviFoneKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AF711BB26E7E0C1C0F61E325 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AF173FEB50ADBA89A6C8F193 /* AviFone */,
+				AF4B3C902707F06D4F83A190 /* AviFoneWidgets */,
+				AFBF7CCAB90F7B05C2595D34 /* AviFoneTests */,
+				AF98EA24C61A5CB472C2889D /* AviFoneUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AF0778524486A186736EAAA0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF8A885321BA3B7EE6036ECA /* conversation4_16k.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFAC854F5EFC2AF07AF63903 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFB61A59F9678D62A7057AA0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF17A366FB08049EF30E6858 /* conversation4_16k.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFDC8307682BC14417137E22 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AF16795633E2C1543064A3AD /* Bundle speech models */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			inputPaths = (
+				"$(SRCROOT)/scripts/fetch-speech-models.sh",
+			);
+			name = "Bundle speech models";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/models",
+			);
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/scripts/fetch-speech-models.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n";
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AF713D3DFEF160640FDE3B47 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AF77C27B0612BF5669596D11 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFB328583512AFC7A0D91FFD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFC678F3AC207466E1B1BEC9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AF80B9B5EAD70BCCD2C4C31E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AF4B3C902707F06D4F83A190 /* AviFoneWidgets */;
+			targetProxy = AFA1CEED7AFFB4EB38E46523 /* PBXContainerItemProxy */;
+		};
+		AFE18D50B65A179DC742189A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AF173FEB50ADBA89A6C8F193 /* AviFone */;
+			targetProxy = AF36029358664A49D9B7A392 /* PBXContainerItemProxy */;
+		};
+		AFED2A660C366F8D1B0ECDEE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AF173FEB50ADBA89A6C8F193 /* AviFone */;
+			targetProxy = AF136227B4568812814D1DDC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AF2369F785ECBC0E26542AC1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AFBD8327F1830A2229997FD2 /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		AF3AE0E2681D6023FECF0490 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AFFEC43B9AD747C2C58A544B /* Debug.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		AF52C4F52405CD1263BC92B0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AF19EEEBB3375D7F6CF8EADA /* Release.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		AF568A48908AB748ACD4995E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AFBD8327F1830A2229997FD2 /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		AF7048A85C276E73C2259A09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AF7B9D3ADFACBD2DB9D1AE38 /* Tests.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		AF7982B20895DC5AF3B2899C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AF7B9D3ADFACBD2DB9D1AE38 /* Tests.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		AF7C48F64436773CC9F1FF9E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AF1B4394383AB13905BCE1B1 /* UITests.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		AF7C5F4166BBD4F521D8D40F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AFDCC88790DE4BFFFD22CDBD /* Widgets.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		AFB3DE96B2EC0398B9368BF3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AF1B4394383AB13905BCE1B1 /* UITests.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		AFEABBD2DE0C574552B692E5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AFDCC88790DE4BFFFD22CDBD /* Widgets.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AF03F5922D3235A4DA525DE6 /* Build configuration list for PBXNativeTarget "AviFoneWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AF7C5F4166BBD4F521D8D40F /* Debug */,
+				AFEABBD2DE0C574552B692E5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AF9B2E7601E1E7A4FC8BF6B6 /* Build configuration list for PBXProject "AviFone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AF3AE0E2681D6023FECF0490 /* Debug */,
+				AF52C4F52405CD1263BC92B0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AFC41EDC42B9D3D2958682F9 /* Build configuration list for PBXNativeTarget "AviFoneTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AF7982B20895DC5AF3B2899C /* Debug */,
+				AF7048A85C276E73C2259A09 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AFCA28649AD93914EA6035B4 /* Build configuration list for PBXNativeTarget "AviFoneUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AFB3DE96B2EC0398B9368BF3 /* Debug */,
+				AF7C48F64436773CC9F1FF9E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AFFC5D7F5E8ED99501BF4384 /* Build configuration list for PBXNativeTarget "AviFone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AF568A48908AB748ACD4995E /* Debug */,
+				AF2369F785ECBC0E26542AC1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AF4FF15B936B8851E2CAA578 /* XCLocalSwiftPackageReference "Packages/AviFoneKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AviFoneKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AFCBCA73C91934B2F9ABB481 /* AviFoneKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AviFoneKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = AF633579642D79D259F3001E /* Project object */;
+}

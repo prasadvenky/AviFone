@@ -1,0 +1,6 @@
+// Unit tests, run inside the app.
+
+PRODUCT_NAME = AviFoneTests
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID).tests
+TEST_HOST = $(BUILT_PRODUCTS_DIR)/AviFone.app/AviFone
+BUNDLE_LOADER = $(TEST_HOST)
