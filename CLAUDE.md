@@ -9,6 +9,7 @@ Two native apps with the same features live side by side, sharing no code at bui
 - **`android/`**: the original Kotlin/Compose app. Everything below up to "iOS app" describes it, and its paths and commands are relative to `android/`.
 - **`ios/`**: the SwiftUI port; see "iOS app" at the end.
 - `tools/`, `design/`, `.claude/`: shared, at the root.
+- Documentation: `README.md` is for users and covers both apps; `android/README.md` and `ios/README.md` are the developer guides.
 
 The C++ `AmbientReducer`, the prompts, the transcript and speaker rules, and the model pins exist in both. When you change one side, port the change to the other.
 
@@ -23,7 +24,7 @@ AviFone is an app with a bottom navigation bar of three destinations:
 
 Both features keep running with the screen off. The audio path is native C++ (Oboe); the UI, session logic and Gemini calls are Kotlin/Compose.
 
-Branches: `main` carries the current app (4.2; fully local since 4.0: Cloud AI, Google sign-in and Firebase were removed after 3.2, tag `v3.2`). The superseded design where Gemini transcribed audio in the cloud is commit `957c419` (the former `AI-Addition` branch, since deleted). `Local-S2T` is the development branch; `main` is fast-forwarded to it at each release.
+Branches: `main` carries both apps (Android 4.2, versionCode 8; iOS 1.0, added after `v4.2` in pull request #1; fully local since 4.0: Cloud AI, Google sign-in and Firebase were removed after 3.2, tag `v3.2`). The superseded design where Gemini transcribed audio in the cloud is commit `957c419` (the former `AI-Addition` branch, since deleted). `Local-S2T` was the Android development branch up to 4.2 and predates the move to `android/`; bring it up to date with `main` before using it.
 
 ## Environment and commands
 
@@ -54,7 +55,7 @@ Toolchain pins live in `gradle/libs.versions.toml` and `app/build.gradle.kts`: A
 On-device speech models: the `fetchSpeechModels` task in `app/build.gradle.kts` downloads the files pinned in `speechPins` from the k2-fsa GitHub releases and verifies their SHA-256.
 - **Files:** the sherpa-onnx 1.13.8 AAR with ONNX Runtime statically linked, Moonshine tiny English v2 quantized, Silero VAD, and NeMo SpeakerNet.
 - **Where they go:** the download cache is `.gradle/speech-models/` (survives `clean`). Models land in a **generated** assets folder under `build/` (wired in through `androidComponents ... addGeneratedSourceDirectory`), and the AAR becomes a `files(...)` dependency on the task output. Nothing large is in git, but the first build needs internet.
-- **Size:** release builds are arm64-only (~107 MB APK); debug builds add x86_64 for the emulator. Models are `noCompress` so they load straight from the APK.
+- **Size:** release builds are arm64-only (~130 MB APK); debug builds add x86_64 for the emulator. Models are `noCompress` so they load straight from the APK.
 - **Changing a model:** update the URL and its hash together.
 
 Local AI summary: `com.google.ai.edge.litertlm:litertlm-android` (ships arm64-v8a and x86_64 natives, so the emulator works on the CPU backend) and `com.google.mlkit:genai-prompt`. The model file is **not** in the APK: `transcribe/llm/ModelCatalog.kt` pins the Hugging Face URL, size and SHA-256 (from the resolve URL's `x-linked-size` / `x-linked-etag` headers) and `LocalModelManager` downloads it into `files/models/llm/` at runtime. Only ungated repositories work (Gemma 3 needs a licence click and a token).
@@ -147,4 +148,5 @@ xcodebuild test  -project AviFone.xcodeproj -scheme AviFone -destination "$D" -o
 - **`LLMCatalog` pins a Hugging Face commit**, not `main`, like Android's `ModelCatalog.kt`: the file on `main` was replaced on 2026-10-31, which broke the download in Android 4.2 and earlier.
 - **Never put `.textSelection` on a `List` row that has buttons**: it swallows their taps.
 - **Speech models** come from `scripts/fetch-speech-models.sh` (a build phase; cache in `ios/.speech-models/`). Its pins must match `speechPins` in `android/app/build.gradle.kts`.
+- **Installing on a phone** (signing, trust, the 7-day limit of free accounts): `ios/README.md`. Never commit `Config/Local.xcconfig`, a team ID or a real bundle id.
 - The simulator can't test latency, headphones, Bluetooth, interruptions or background limits. Use a phone for those.

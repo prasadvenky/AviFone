@@ -1,8 +1,9 @@
 # Speech-to-text evaluation tools
 
-Three scripts run the app's transcription pipeline outside the phone, so models and VAD
+Three scripts run the Android app's transcription pipeline outside the phone, so models and VAD
 settings can be compared on the laptop: one scores labelled clips, one is a live window that
-listens to whatever the computer plays, and one builds an Indian-English test subset.
+listens to whatever the computer plays, and one builds an Indian-English test subset. The iOS
+app uses the same models and settings, so the comparisons hold for it too.
 
 ## Setup (once)
 
@@ -13,7 +14,9 @@ python3 -m virtualenv .venv
 ```
 
 Stage the models under `android/.gradle/speech-models/desktop/` in the same layout the phone uses
-(`<model id>/` with the file names from `SpeechModelCatalog.kt`), plus `silero_vad.onnx`:
+(`<model id>/` with the file names from `SpeechModelCatalog.kt`), plus `silero_vad.onnx`. Build
+the Android app once first: that downloads the VAD and Moonshine files copied below. Run the
+commands from the repository root:
 
 ```bash
 D=android/.gradle/speech-models; mkdir -p $D/desktop/{moonshine-tiny,nemotron-3.5-560ms,whisper-small,whisper-turbo}
