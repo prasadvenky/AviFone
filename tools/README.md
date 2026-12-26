@@ -12,11 +12,11 @@ python3 -m virtualenv .venv
 .venv/bin/pip install sherpa-onnx jiwer soundfile numpy
 ```
 
-Stage the models under `.gradle/speech-models/desktop/` in the same layout the phone uses
+Stage the models under `android/.gradle/speech-models/desktop/` in the same layout the phone uses
 (`<model id>/` with the file names from `SpeechModelCatalog.kt`), plus `silero_vad.onnx`:
 
 ```bash
-D=.gradle/speech-models; mkdir -p $D/desktop/{moonshine-tiny,nemotron-3.5-560ms,whisper-small,whisper-turbo}
+D=android/.gradle/speech-models; mkdir -p $D/desktop/{moonshine-tiny,nemotron-3.5-560ms,whisper-small,whisper-turbo}
 cp $D/silero_vad.onnx $D/desktop/
 tar xjf $D/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2 --strip-components=1 -C $D/desktop/moonshine-tiny
 curl -L -o /tmp/nemotron.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2
@@ -46,7 +46,7 @@ file…** feeds a sound file through at real-time speed.
 To get a number, open the video's transcript on YouTube ("…more" → *Show transcript*), paste it
 into the reference box and press **Score WER**: each column header then shows its word error
 rate (same normalisation as `eval_asr.py`). **Save transcripts…** writes everything to a text
-file. The models are the ones staged under `.gradle/speech-models/desktop/`; Whisper
+file. The models are the ones staged under `android/.gradle/speech-models/desktop/`; Whisper
 large-v3-turbo appears greyed out until it is staged.
 
 Headless, for scripts: `--headless SECONDS` prints the same results to stdout, `--file` feeds a
@@ -63,7 +63,7 @@ They say nothing about phone speed; see `WerTest` for that.
 
 ```bash
 .venv/bin/python tools/eval_asr.py --model nemotron-3.5-560ms \
-    --manifest app/src/androidTest/assets/wer/manifest.tsv --audio-dir app/src/androidTest/assets -v
+    --manifest android/app/src/androidTest/assets/wer/manifest.tsv --audio-dir android/app/src/androidTest/assets -v
 ```
 
 It replicates `LocalTranscriber`: a second of silence, then Silero VAD with the app's
@@ -110,7 +110,7 @@ to that layout first.
 .venv/bin/python tools/make_svarah_subset.py --svarah ~/datasets/Svarah --count 20
 ```
 
-Copies 20 fixed clips (3–10 s) as 16 kHz WAV into `app/src/androidTest/assets/wer/svarah/`
+Copies 20 fixed clips (3–10 s) as 16 kHz WAV into `android/app/src/androidTest/assets/wer/svarah/`
 and appends them to `wer/manifest.tsv`, so `WerTest` scores them on the emulator or phone for
 every installed model (download the models in Settings first; the
 `leaveApksInstalledAfterRun` flag keeps them between runs). Keep the attribution line in the

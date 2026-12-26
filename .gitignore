@@ -1,18 +1,30 @@
+.DS_Store
+.idea/
+
+# Android (android/)
 *.iml
 .gradle/
-/local.properties
-/.idea/
-.DS_Store
-/build/
-/app/build/
-/app/.cxx/
-/captures/
-.externalNativeBuild/
 .kotlin/
+.externalNativeBuild/
+/android/local.properties
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/captures/
 /dist/
-
 # Left over from versions before 4.0; keep it out of git
-/app/google-services.json
+/android/app/google-services.json
+
+# iOS (ios/)
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+/ios/build/
+# Downloaded by ios/scripts/fetch-speech-models.sh
+/ios/.speech-models/
+# Your signing team and bundle id
+/ios/Config/Local.xcconfig
 
 # Desktop speech-model harness (tools/README.md)
 /.venv/
