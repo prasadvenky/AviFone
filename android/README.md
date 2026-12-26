@@ -4,9 +4,8 @@ The original AviFone app: Kotlin, Jetpack Compose and C++, for Android 8.0 (API 
 What the app does is described in the [main README](../README.md). Ready-made APKs are on the
 [releases page](https://github.com/prasadvenky/AviFone/releases).
 
-> In 4.2 and earlier the Local AI model (Qwen3) no longer downloads, because the file was
-> replaced on Hugging Face. It is fixed in the source and will be in the next release. Phones
-> with Gemini Nano, or that already have the model, aren't affected.
+> Use 4.3 or newer. In 4.2 and earlier, model downloads stop when you leave the app, and the
+> Local AI model (Qwen3) doesn't download at all, because the file was replaced on Hugging Face.
 
 ## Building
 
