@@ -1,6 +1,6 @@
 package com.example.avifone.transcribe
 
-/** The summary instructions shared by every [Summarizer], cloud or on-device. */
+/** The summary instructions shared by every [Summarizer]. */
 object SummaryPrompt {
 
     /** Character budget for transcript text sent to the small on-device models. */
@@ -24,9 +24,6 @@ object SummaryPrompt {
         "Respond with only a JSON object of the form " +
             "{\"topic\": string, \"points\": [string], \"actionItems\": [string]} " +
             "and nothing else: no markdown, no explanation."
-
-    /** Today's Gemini prompt; the response schema takes care of the format. */
-    fun cloud(transcript: String): String = "$INSTRUCTIONS\n\n$transcript"
 
     /** Prompt for the on-device models: explicit JSON format and a bounded transcript. */
     fun local(transcript: String): String = "$INSTRUCTIONS\n$JSON_INSTRUCTION\n\n${truncate(transcript)}"

@@ -5,6 +5,8 @@ import com.example.avifone.transcribe.ConversationSummary
 import com.example.avifone.transcribe.Summarizer
 import com.example.avifone.transcribe.SummaryJson
 import com.example.avifone.transcribe.SummaryPrompt
+import com.example.avifone.transcribe.TranscriptCleaner
+import com.example.avifone.transcribe.TranscriptCleanup
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
@@ -14,11 +16,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Summaries from Gemini Nano through the ML Kit Prompt API. Android's AICore service owns
+ * Summaries and transcript cleanup from Gemini Nano through the ML Kit Prompt API. Android's AICore service owns
  * the model, so there is nothing for us to download or store; it only exists on recent
  * flagship phones.
  */
-class NanoSummarizer : Summarizer {
+class NanoSummarizer : Summarizer, TranscriptCleaner {
 
     override val label = "Gemini Nano · on device"
 
@@ -33,6 +35,14 @@ class NanoSummarizer : Summarizer {
         val text = response.candidates.firstOrNull()?.text.orEmpty()
         Log.d(TAG, "Model answer: $text")
         return SummaryJson.parse(text, nowMs)
+    }
+
+    override suspend fun clean(text: String): String {
+        val request = generateContentRequest(TextPart(TranscriptCleanup.prompt(text))) {
+            temperature = 0f
+            maxOutputTokens = 256
+        }
+        return model.generateContent(request).candidates.firstOrNull()?.text.orEmpty()
     }
 
     companion object {

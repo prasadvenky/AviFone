@@ -2,7 +2,6 @@ package com.example.avifone.ui
 
 import android.Manifest
 import android.os.Build
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -40,9 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,7 +63,6 @@ import com.example.avifone.transcribe.ConversationUiState
 import com.example.avifone.transcribe.LocalEngine
 import com.example.avifone.transcribe.LocalModelState
 import com.example.avifone.transcribe.SpeakerInfo
-import com.example.avifone.transcribe.SummaryMode
 import com.example.avifone.transcribe.TranscriptLine
 import com.example.avifone.transcribe.TranscriptionController
 import java.text.DateFormat
@@ -75,7 +73,6 @@ import kotlin.math.log10
 fun ConversationScreen(controller: TranscriptionController) {
     val state by controller.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val activity = LocalActivity.current
     var askConsent by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<SpeakerInfo?>(null) }
 
@@ -107,7 +104,7 @@ fun ConversationScreen(controller: TranscriptionController) {
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Transcription is fully on-device and needs no account; only the summary does.
+        // Transcription is fully on-device and needs no account.
         item { TranscribeButton(state, onToggle) }
         item { StatusRow(state) }
         state.message?.let { message ->
@@ -116,8 +113,6 @@ fun ConversationScreen(controller: TranscriptionController) {
         item {
             SummaryCard(
                 state = state,
-                onSignIn = { activity?.let(controller::signIn) },
-                onMode = controller::setSummaryMode,
                 onDownload = controller::downloadLocalModel,
                 onCancelDownload = controller::cancelDownload,
             )
@@ -126,6 +121,12 @@ fun ConversationScreen(controller: TranscriptionController) {
             item { SpeakerLegend(state.speakers.values.distinctBy { it.label }) { editing = it } }
         }
         item { TranscriptHeader(hasLines = state.lines.isNotEmpty(), onClear = controller::clearTranscript) }
+        item {
+            CleanupOption(
+                state = state,
+                onChange = controller::setCleanupEnabled,
+            )
+        }
         if (state.lines.isEmpty()) {
             item {
                 Text(
@@ -138,7 +139,7 @@ fun ConversationScreen(controller: TranscriptionController) {
         }
         items(state.lines, key = { it.id }) { line ->
             state.speakers[line.speaker]?.let { speaker ->
-                TranscriptRow(line, speaker) { info -> editing = info }
+                TranscriptRow(line, speaker, state.cleanupEnabled) { info -> editing = info }
             }
         }
     }
@@ -204,9 +205,9 @@ private fun StatusRow(state: ConversationUiState) {
             state.activeSpeechModel?.let { active ->
                 Text(
                     if (active != state.speechModel) {
-                        "${active.displayName} · download ${state.speechModel.displayName} in Settings"
+                        "${active.displayName} · ${state.speechModel.displayName} isn't ready; see Settings"
                     } else {
-                        active.displayName
+                        active.displayName + (state.speechFallback?.let { " · unavailable right now, using ${it.displayName}" } ?: "")
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -252,8 +253,6 @@ private fun isEmulator(): Boolean =
 @Composable
 private fun SummaryCard(
     state: ConversationUiState,
-    onSignIn: () -> Unit,
-    onMode: (SummaryMode) -> Unit,
     onDownload: () -> Unit,
     onCancelDownload: () -> Unit,
 ) {
@@ -277,27 +276,13 @@ private fun SummaryCard(
             }
             if (!expanded) return@Column
 
-            SummaryModeSelector(state.summaryMode, onMode)
-            val usable = when (state.summaryMode) {
-                SummaryMode.CLOUD -> {
-                    CloudSection(state, onSignIn)
-                    state.firebaseConfigured && state.user != null
-                }
-                SummaryMode.LOCAL -> {
-                    LocalSection(state, onDownload, onCancelDownload)
-                    state.localModel == LocalModelState.Ready
-                }
-            }
-            if (!usable) return@Column
+            LocalSection(state, onDownload, onCancelDownload)
+            if (state.localModel != LocalModelState.Ready) return@Column
 
             if (summary == null) {
                 Text(
                     "A summary of the conversation appears here about a minute after transcription " +
-                        "starts." + if (state.summaryMode == SummaryMode.LOCAL) {
-                            " The first one takes longer while the model loads."
-                        } else {
-                            ""
-                        },
+                        "starts. The first one takes longer while the model loads.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -323,53 +308,6 @@ private fun SummaryCard(
     }
 }
 
-@Composable
-private fun SummaryModeSelector(mode: SummaryMode, onMode: (SummaryMode) -> Unit) {
-    val modes = listOf(SummaryMode.LOCAL, SummaryMode.CLOUD)
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        modes.forEachIndexed { index, m ->
-            SegmentedButton(
-                selected = mode == m,
-                onClick = { onMode(m) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-            ) {
-                Text(if (m == SummaryMode.LOCAL) "Local AI" else "Cloud AI")
-            }
-        }
-    }
-}
-
-/** Gemini through Firebase: needs the project config and a signed-in Google account. */
-@Composable
-private fun CloudSection(state: ConversationUiState, onSignIn: () -> Unit) {
-    if (!state.firebaseConfigured) {
-        Text(
-            "The cloud summary needs Firebase: add app/google-services.json and rebuild (see " +
-                "README). Transcription and Local AI work without it.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return
-    }
-    val user = state.user
-    if (user == null) {
-        Text(
-            "Sign in with Google to get the summary from Gemini. Only the transcript text is " +
-                "sent; audio stays on this phone.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Button(onClick = onSignIn, enabled = !state.signingIn, modifier = Modifier.fillMaxWidth()) {
-            Text(if (state.signingIn) "Signing in…" else "Sign in with Google")
-        }
-        return
-    }
-    Text(
-        "Signed in as ${user.email ?: user.name ?: "Google user"} · manage in Settings",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
 /** A model on this phone: Gemini Nano where Android provides it, else a one-time download. */
 @Composable
 private fun LocalSection(
@@ -391,7 +329,7 @@ private fun LocalSection(
             } else {
                 val total = model.totalBytes?.let(::mb) ?: "a one-time"
                 Text(
-                    "Summaries are written on this phone by $name ($total download, once). Keep " +
+                    "Local AI runs on this phone with $name ($total download, once). Keep " +
                         "AviFone open while it downloads; nothing is sent anywhere.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -476,8 +414,49 @@ private fun TranscriptHeader(hasLines: Boolean, onClear: () -> Unit) {
     }
 }
 
+/** Uses the same on-device model as the summary. */
 @Composable
-private fun TranscriptRow(line: TranscriptLine, speaker: SpeakerInfo, onEdit: (SpeakerInfo) -> Unit) {
+private fun CleanupOption(
+    state: ConversationUiState,
+    onChange: (Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = state.cleanupEnabled, role = Role.Switch, onValueChange = onChange),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Clean up transcript", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Fixes punctuation and drops \"um\"s on this phone. Tap a cleaned line to see the original.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = state.cleanupEnabled, onCheckedChange = null)
+        }
+        if (state.cleanupEnabled && state.localModel != LocalModelState.Ready) {
+            Text(
+                "Starts once the Local AI model above is ready.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TranscriptRow(
+    line: TranscriptLine,
+    speaker: SpeakerInfo,
+    showCleaned: Boolean,
+    onEdit: (SpeakerInfo) -> Unit,
+) {
+    val cleaned = line.cleaned.takeIf { showCleaned }
+    var showOriginal by rememberSaveable(line.id) { mutableStateOf(false) }
     val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(line.startMs))
     val color = speakerColor(speaker.colorIndex)
     Row(
@@ -498,12 +477,16 @@ private fun TranscriptRow(line: TranscriptLine, speaker: SpeakerInfo, onEdit: (S
                     modifier = Modifier.clickable { onEdit(speaker) },
                 )
                 Text(
-                    "  $time",
+                    "  $time" + if (cleaned == null) "" else if (showOriginal) " · original" else " · cleaned",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(line.text, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (cleaned == null || showOriginal) line.text else cleaned,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = if (cleaned == null) Modifier else Modifier.clickable { showOriginal = !showOriginal },
+            )
         }
     }
 }
@@ -515,10 +498,9 @@ private fun ConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
         title = { Text("Before you start") },
         text = {
             Text(
-                "Speech is transcribed on this phone; audio never leaves it. The summary of the " +
-                    "last 15 minutes is written either on this phone (Local AI; a small model is " +
-                    "downloaded once) or, if you choose Cloud AI and sign in, by sending the " +
-                    "transcript text to Google Gemini.\n\n" +
+                "Speech is transcribed on this phone, and the summary of the last 15 minutes is " +
+                    "written on it too. Audio and text never leave the phone; the network is only " +
+                    "used to download models.\n\n" +
                     "Make sure everyone being recorded agrees, and don't use the summary for " +
                     "confidential, customer or patient conversations. The transcript is kept only " +
                     "in memory, for the last 15 minutes."

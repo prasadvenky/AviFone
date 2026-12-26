@@ -11,6 +11,8 @@ data class TranscriptLine(
     val text: String,
     val startMs: Long,
     val endMs: Long,
+    /** [text] with punctuation fixed and hesitations removed, once the local model has done it. */
+    val cleaned: String? = null,
 )
 
 /** Rolling, memory-only transcript of the last [windowMs] of conversation. */
@@ -27,6 +29,12 @@ class Transcript(private val windowMs: Long = WINDOW_MS) {
 
     /** Drops lines that ended more than [windowMs] before [nowMs]. Returns true if any were dropped. */
     fun prune(nowMs: Long): Boolean = lines.removeAll { it.endMs < nowMs - windowMs }
+
+    /** Attaches a cleaned version; does nothing if the line is gone by now. */
+    fun setCleaned(id: Long, cleaned: String) {
+        val index = lines.indexOfFirst { it.id == id }
+        if (index >= 0) lines[index] = lines[index].copy(cleaned = cleaned)
+    }
 
     fun clear() = lines.clear()
 

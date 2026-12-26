@@ -11,7 +11,7 @@
 .kotlin/
 /dist/
 
-# Per-developer Firebase config (see README)
+# Left over from versions before 4.0; keep it out of git
 /app/google-services.json
 
 # Desktop speech-model harness (tools/README.md)

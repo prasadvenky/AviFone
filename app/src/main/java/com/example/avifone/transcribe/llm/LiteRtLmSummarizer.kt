@@ -6,6 +6,8 @@ import com.example.avifone.transcribe.ConversationSummary
 import com.example.avifone.transcribe.Summarizer
 import com.example.avifone.transcribe.SummaryJson
 import com.example.avifone.transcribe.SummaryPrompt
+import com.example.avifone.transcribe.TranscriptCleaner
+import com.example.avifone.transcribe.TranscriptCleanup
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -20,9 +22,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Summaries from a downloaded model through LiteRT-LM. Every call runs on [dispatcher],
+ * Summaries and transcript cleanup from a downloaded model through LiteRT-LM. Every call runs on [dispatcher],
  * a single thread, because the engine isn't thread-safe. The engine is loaded on first
- * use (several seconds) and kept until [close]; each summary gets a fresh conversation so
+ * use (several seconds) and kept until [close]; each request gets a fresh conversation so
  * nothing accumulates in the context window.
  */
 class LiteRtLmSummarizer(
@@ -30,7 +32,7 @@ class LiteRtLmSummarizer(
     private val modelFile: File,
     private val dispatcher: CoroutineDispatcher,
     private val cacheDir: File,
-) : Summarizer, AutoCloseable {
+) : Summarizer, TranscriptCleaner, AutoCloseable {
 
     override val label = "${model.displayName} · on device"
 
@@ -51,6 +53,17 @@ class LiteRtLmSummarizer(
             Log.d(TAG, "Model answer: $text")
             SummaryJson.parse(text, nowMs)
         }
+
+    /** The transcript text is deliberately not logged here. */
+    override suspend fun clean(text: String): String = withContext(dispatcher) {
+        val config = ConversationConfig(
+            systemInstruction = Contents.of(TranscriptCleanup.INSTRUCTIONS),
+            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+            maxOutputToken = MAX_CLEANUP_TOKENS,
+            thinkingConfig = ThinkingConfig(enableThinking = false),
+        )
+        engine().createConversation(config).use { it.sendMessage(text) }.text()
+    }
 
     /** GPU where the phone has it, otherwise CPU. The x86_64 emulator has no OpenCL. */
     private fun engine(): Engine {
@@ -96,5 +109,7 @@ class LiteRtLmSummarizer(
     companion object {
         private const val TAG = "LiteRtLm"
         private const val MAX_OUTPUT_TOKENS = 512
+        /** One utterance is at most a few dozen words. */
+        private const val MAX_CLEANUP_TOKENS = 256
     }
 }

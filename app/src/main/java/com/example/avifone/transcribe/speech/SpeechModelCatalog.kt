@@ -1,7 +1,7 @@
 package com.example.avifone.transcribe.speech
 
-/** Which sherpa-onnx API a model is loaded with. */
-enum class SpeechModelKind { MOONSHINE, WHISPER, NEMOTRON }
+/** Which API a model is loaded with: sherpa-onnx, or ML Kit for NANO. */
+enum class SpeechModelKind { MOONSHINE, WHISPER, NEMOTRON, NANO }
 
 /** One file of a model, fetched on its own (Hugging Face serves each file directly). */
 data class RemoteFile(
@@ -26,6 +26,9 @@ sealed interface ModelSource {
         /** Archive member base name -> (installed name, size). */
         val members: Map<String, RemoteFile>,
     ) : ModelSource
+
+    /** Android downloads, stores and updates it; only some phones have it. */
+    data object System : ModelSource
 }
 
 /** A speech-to-text model: either bundled in the APK or downloaded into app storage. */
@@ -42,11 +45,12 @@ data class SpeechModel(
     val minRamMb: Int,
 ) {
     val builtIn: Boolean get() = source == null
+    val fromSystem: Boolean get() = source == ModelSource.System
 
     /** Bytes that cross the network. */
     val downloadBytes: Long
         get() = when (val s = source) {
-            null -> 0L
+            null, ModelSource.System -> 0L
             is ModelSource.Files -> s.files.sumOf { it.sizeBytes }
             is ModelSource.Archive -> s.sizeBytes
         }
@@ -54,7 +58,7 @@ data class SpeechModel(
     /** Bytes on disk once installed. */
     val installedBytes: Long
         get() = when (val s = source) {
-            null -> 0L
+            null, ModelSource.System -> 0L
             is ModelSource.Files -> s.files.sumOf { it.sizeBytes }
             is ModelSource.Archive -> s.members.values.sumOf { it.sizeBytes }
         }
@@ -62,7 +66,7 @@ data class SpeechModel(
     /** The files that must exist in the model directory. */
     val installedFiles: List<RemoteFile>
         get() = when (val s = source) {
-            null -> emptyList()
+            null, ModelSource.System -> emptyList()
             is ModelSource.Files -> s.files
             is ModelSource.Archive -> s.members.values.toList()
         }
@@ -169,7 +173,19 @@ object SpeechModelCatalog {
         minRamMb = 2_500,
     )
 
-    val ALL: List<SpeechModel> = listOf(MOONSHINE_TINY, NEMOTRON_3_5, WHISPER_SMALL, WHISPER_TURBO)
+    /** Google's on-device Gemini speech model, through ML Kit. Beta; not on every phone. */
+    val GEMINI_NANO = SpeechModel(
+        id = "gemini-nano-speech",
+        displayName = "Gemini Nano speech (beta)",
+        kind = SpeechModelKind.NANO,
+        note = "English or Hindi, no detection. Provided by Android on this phone; another model " +
+            "takes over whenever Android refuses it, for example in the background.",
+        source = ModelSource.System,
+        license = "Provided by Android",
+        minRamMb = 0,
+    )
+
+    val ALL: List<SpeechModel> = listOf(MOONSHINE_TINY, NEMOTRON_3_5, WHISPER_SMALL, WHISPER_TURBO, GEMINI_NANO)
 
     /** What a fresh install selects; it falls back to [MOONSHINE_TINY] until downloaded. */
     val DEFAULT: SpeechModel = NEMOTRON_3_5

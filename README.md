@@ -4,7 +4,7 @@ An Android app that plays the phone's microphone live into your headphones with 
 delay and minimal jitter. It has a volume slider and an optional ambient-sound reducer, and
 keeps working with the screen off. A second tab transcribes the conversation around you on
 the phone itself, shows who said what in a different color for each of up to 4 speakers, and
-keeps a running summary of the last 15 minutes, written either on the phone or by Gemini. A bottom navigation
+keeps a running summary of the last 15 minutes, also written on the phone. Nothing is sent to a cloud service and there is no account. A bottom navigation
 bar switches between Listen, Transcribe and Settings.
 
 ## Features
@@ -38,18 +38,22 @@ bar switches between Listen, Transcribe and Settings.
   (the default once downloaded; 475 MB; 40 languages including English and Hindi), Whisper
   small (375 MB) or Whisper large-v3-turbo (1 GB, needs a recent phone). A language setting
   (English, Hindi, or detect per utterance) steers the downloaded models.
+- **Gemini Nano speech (beta)** appears in that list on phones where Android provides it (Pixel
+  10 and newer, and some other flagships). It understands English or Hindi. If Android refuses
+  to run it, Nemotron (if downloaded) or Moonshine transcribes instead, and it is tried again
+  30 seconds later.
 - A line appears about a second after each person finishes speaking.
 - **Up to 4 speakers**, each with their own color, told apart on the phone by their voice.
   Tap a speaker to rename them, or to merge them into another speaker if one person was
   split in two.
 - **"Last 15 minutes" summary** of the topic, key points and action items, refreshed every
-  minute. Pick **Local AI** or **Cloud AI** on the summary card:
-  - *Local AI* writes it on the phone. Phones with Gemini Nano (Pixel 9 and newer, Galaxy
-    S25 and newer, and others) use it through Android's AICore; every other phone downloads
-    a small open model once (Qwen3 0.6B, 345 MB, kept in app storage and deletable in
-    Settings). Nothing is sent anywhere.
-  - *Cloud AI* sends the transcript *text* to Gemini after you sign in with Google. Sign-in
-    is needed only for this option; sign out from Settings.
+  minute and written on the phone by **Local AI**. Phones with Gemini Nano (Pixel 9 and newer,
+  Galaxy S25 and newer, and others) use it through Android's AICore; every other phone
+  downloads a small open model once (Qwen3 0.6B, 345 MB, kept in app storage and deletable in
+  Settings).
+- **Clean up transcript** (off by default) fixes punctuation and drops "um"s with the same
+  on-device model. A result that changes any other word is discarded, and
+  tapping a cleaned line shows the original.
 - The transcript is kept only in memory, and only for 15 minutes. Transcription keeps going
   with the screen off.
 - Before the first start, a notice asks you to make sure everyone being recorded agrees.
@@ -75,12 +79,17 @@ storage, and can be deleted in Settings.
 Wired or USB-C headphones give the lowest latency (typically about 10–30 ms). Bluetooth adds
 100–300 ms that no app can remove.
 
+### Privacy
+
+Audio, transcripts and summaries stay on the phone. The app uses the internet only to download
+models. Google's ML Kit library, which gives access to Gemini Nano, may send Google its own
+usage and performance metrics; those don't include the content.
+
 ## Requirements
 
 - Android 8.0 (API 26) or newer, arm64 or x86_64
 - Headphones, for the Listen tab
-- Internet once, to download the Local AI summary model; a Google account and internet for
-  Cloud AI summaries
+- Internet once, to download models. After that everything works offline
 
 ## Building
 
@@ -103,20 +112,7 @@ Then build and install:
 the four models (see `tools/README.md`); `WerTest` does the same on the device.
 
 Toolchain: AGP 9.4, Gradle 9.8, Kotlin 2.4, Jetpack Compose, NDK 30, CMake 4.1, Oboe 1.11,
-Firebase BoM 35, compileSdk 37.
-
-### Firebase setup (needed for Cloud AI summaries)
-
-Transcription and the Local AI summary work without Firebase; only Cloud AI needs it. The first build also
-needs internet, to download the speech models. To enable the summary:
-
-1. In the [Firebase console](https://console.firebase.google.com), create a project and add
-   an Android app with package name `com.example.avifone`.
-2. Add the SHA-1 fingerprint of the key that signs your builds:
-   `keytool -list -v -keystore ~/.android/debug.keystore -storepass android`
-3. **Authentication → Sign-in method**: enable **Google**.
-4. **AI Logic**: enable it with the **Gemini Developer API**.
-5. Download `google-services.json` into `app/`, then rebuild. The file is git-ignored.
+compileSdk 37. The first build needs internet, to download the speech models.
 
 The release build is currently signed with the local debug key so it can be side-loaded.
 Configure your own release keystore before publishing.
@@ -132,9 +128,9 @@ Configure your own release keystore before publishing.
 | `app/src/main/java/.../ListenController.kt` | App-wide session state: headphone detection, route changes, settings |
 | `app/src/main/java/.../ListenService.kt` | Microphone foreground service, wake lock and notification |
 | `app/src/main/java/.../transcribe/local/` | On-device speech-to-text (VAD, the pluggable text recognizers) and speaker clustering (sherpa-onnx) |
-| `app/src/main/java/.../transcribe/speech/` | Speech model catalogue and downloads (Nemotron, Whisper) |
+| `app/src/main/java/.../transcribe/speech/` | Speech model catalogue and downloads (Nemotron, Whisper, Gemini Nano speech) |
 | `tools/` | Desktop accuracy harness and the Svarah subset builder |
-| `app/src/main/java/.../transcribe/` | Conversation session, transcript, speaker names, summary prompt and parsing, Gemini summary, sign-in |
+| `app/src/main/java/.../transcribe/` | Conversation session, transcript, speaker names, summary and cleanup prompts and parsing |
 | `app/src/main/java/.../transcribe/llm/` | Local AI summary: model download with resume, LiteRT-LM and Gemini Nano summarizers |
 | `app/src/main/java/.../ui/` | Compose UI: bottom navigation bar, Listen, Transcribe and Settings screens |
 | `setup-android-dev.sh` | Installs the Android development environment |

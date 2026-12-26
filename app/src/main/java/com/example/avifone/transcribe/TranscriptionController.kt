@@ -1,13 +1,13 @@
 package com.example.avifone.transcribe
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import com.example.avifone.AudioEngine
 import com.example.avifone.ListenController
 import com.example.avifone.transcribe.llm.LocalModelManager
+import com.example.avifone.transcribe.local.FallbackRecognizer
 import com.example.avifone.transcribe.local.LocalTranscriber
 import com.example.avifone.transcribe.local.LocalUtterance
 import com.example.avifone.transcribe.local.TextRecognizer
@@ -16,7 +16,6 @@ import com.example.avifone.transcribe.speech.SpeechModel
 import com.example.avifone.transcribe.speech.SpeechModelCatalog
 import com.example.avifone.transcribe.speech.SpeechModelManager
 import com.google.ai.edge.litertlm.LiteRtLmJniException
-import com.google.firebase.ai.type.QuotaExceededException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,20 +27,20 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
 data class SpeakerInfo(val label: String, val name: String, val colorIndex: Int)
 
 data class ConversationUiState(
-    /** False when the app was built without google-services.json (cloud summary unavailable). */
-    val firebaseConfigured: Boolean = false,
-    val user: SignedInUser? = null,
-    val signingIn: Boolean = false,
     val consentGiven: Boolean = false,
     val transcribing: Boolean = false,
     /** The on-device speech models are being loaded (first start only). */
@@ -61,11 +60,11 @@ data class ConversationUiState(
     val speechModels: Map<String, LocalModelState> = emptyMap(),
     /** The model actually loaded for transcription: the built-in one until the chosen model is downloaded. */
     val activeSpeechModel: SpeechModel? = null,
+    /** The model standing in while Android refuses to run [activeSpeechModel]. */
+    val speechFallback: SpeechModel? = null,
     val lines: List<TranscriptLine> = emptyList(),
     /** Every label used in [lines] (including merged ones) -> who it is now. */
     val speakers: Map<String, SpeakerInfo> = emptyMap(),
-    /** Cloud (Gemini) or Local (a model on this phone) for the summary. */
-    val summaryMode: SummaryMode = SummaryMode.LOCAL,
     val localEngine: LocalEngine = LocalEngine.NONE,
     val localModel: LocalModelState = LocalModelState.Probing,
     /** "Gemini Nano" or the downloadable model's name, for the Local AI card. */
@@ -74,6 +73,8 @@ data class ConversationUiState(
     /** Which summarizer wrote [summary]. */
     val summaryLabel: String? = null,
     val summarizing: Boolean = false,
+    /** Show transcript lines tidied by the model on this phone. */
+    val cleanupEnabled: Boolean = false,
     val message: String? = null,
 )
 
@@ -82,17 +83,16 @@ data class ConversationUiState(
  *
  *   ListenController capture (raw mic) -> resample to 16 kHz -> LocalTranscriber
  *     (on-device VAD + speech-to-text + speaker labels) -> 15-minute Transcript
- *     -> summary of the text, by Gemini (Cloud AI, signed in) or by a model on the phone
+ *     -> summary of the text by a model on the phone
  *        (Local AI: Gemini Nano where it exists, otherwise a downloaded LiteRT-LM model).
  *
- * Audio never leaves the device. On disk: the consent flag, the summary mode, and the
- * downloaded summary model.
+ * Audio and text never leave the device; the network is only used to
+ * download models. Optionally the same local model also tidies
+ * each transcript line. On disk: the consent flag, the settings, and the downloaded models.
  */
 class TranscriptionController private constructor(private val context: Context) {
 
     private val listen = ListenController.get(context)
-    private val auth = AuthRepository(context)
-    private val gemini by lazy { GeminiSummarizer() }
     private val prefs = context.getSharedPreferences("avifone", Context.MODE_PRIVATE)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -112,21 +112,24 @@ class TranscriptionController private constructor(private val context: Context) 
     private var pumpJob: Job? = null
     private var summaryJob: Job? = null
 
+    /** One request at a time to the on-device model, shared by summaries and cleanup. */
+    private val localAi = Mutex()
+    /** Lines that need no (further) cleanup, and failed attempts per line. Main thread only. */
+    private val cleanupDone = mutableSetOf<Long>()
+    private val cleanupFailures = mutableMapOf<Long, Int>()
+
     private val _state = MutableStateFlow(
         ConversationUiState(
-            firebaseConfigured = auth.isConfigured,
             consentGiven = prefs.getBoolean(KEY_CONSENT, false),
-            summaryMode = SummaryMode.fromPref(prefs.getString(KEY_SUMMARY_MODE, null))
-                ?: if (auth.isConfigured) SummaryMode.CLOUD else SummaryMode.LOCAL,
             speechModel = SpeechModelCatalog.byId(prefs.getString(KEY_SPEECH_MODEL, null)) ?: SpeechModelCatalog.DEFAULT,
             speechLanguage = SpeechLanguage.fromPref(prefs.getString(KEY_SPEECH_LANGUAGE, null)) ?: SpeechLanguage.ENGLISH,
             speechModels = speechModels.states.value,
+            cleanupEnabled = prefs.getBoolean(KEY_CLEANUP, false),
         )
     )
     val state: StateFlow<ConversationUiState> = _state
 
     init {
-        scope.launch { auth.user.collect { user -> _state.update { it.copy(user = user) } } }
         // The notification's Stop turns capture off underneath us.
         scope.launch {
             listen.state.collect { s -> if (!s.capturing && _state.value.transcribing) stopPipeline() }
@@ -140,7 +143,7 @@ class TranscriptionController private constructor(private val context: Context) 
             localModels.state.collect { model ->
                 _state.update { it.copy(localModel = model) }
                 // The model just became usable: summarize what we already have.
-                if (model == LocalModelState.Ready && _state.value.summaryMode == SummaryMode.LOCAL) {
+                if (model == LocalModelState.Ready) {
                     summarizedVersion = NEVER_SUMMARIZED
                     summarizeIfChanged()
                 }
@@ -153,7 +156,19 @@ class TranscriptionController private constructor(private val context: Context) 
                 applyRecognizer()
             }
         }
-        if (_state.value.summaryMode == SummaryMode.LOCAL) localModels.probe()
+        scope.launch { cleanLines() }
+        speechModels.probeSystem(_state.value.speechLanguage)
+        localModels.probe()
+        forgetCloudSettings()
+    }
+
+    /** Versions before 4.0 had Cloud AI; drop its setting and any stored Google sign-in. */
+    private fun forgetCloudSettings() {
+        if (prefs.contains("summary_mode")) prefs.edit { remove("summary_mode") }
+        File(context.dataDir, "shared_prefs").listFiles()
+            ?.map { it.name.removeSuffix(".xml") }
+            ?.filter { it.startsWith("com.google.firebase.") }
+            ?.forEach(context::deleteSharedPreferences)
     }
 
     // ---- Speech model (Settings) ----
@@ -170,6 +185,7 @@ class TranscriptionController private constructor(private val context: Context) 
         if (_state.value.speechLanguage == language) return
         prefs.edit { putString(KEY_SPEECH_LANGUAGE, language.code) }
         _state.update { it.copy(speechLanguage = language) }
+        speechModels.probeSystem(language)
         applyRecognizer()
     }
 
@@ -193,9 +209,10 @@ class TranscriptionController private constructor(private val context: Context) 
         val model = effectiveModel()
         val language = _state.value.speechLanguage
         return try {
-            TextRecognizer.create(model, context.assets, speechModels.dir(model), language).also {
+            val recognizer = TextRecognizer.create(model, context.assets, speechModels.dir(model), language)
+            (if (model.fromSystem) withFallback(recognizer, language) else recognizer).also {
                 loadedLanguage = language
-                _state.update { it.copy(activeSpeechModel = model) }
+                _state.update { it.copy(activeSpeechModel = model, speechFallback = null) }
             }
         } catch (e: Exception) {
             if (model.builtIn) throw e
@@ -205,9 +222,21 @@ class TranscriptionController private constructor(private val context: Context) 
             }
             val fallback = SpeechModelCatalog.MOONSHINE_TINY
             TextRecognizer.create(fallback, context.assets, speechModels.dir(fallback), language).also {
-                _state.update { it.copy(activeSpeechModel = fallback) }
+                _state.update { it.copy(activeSpeechModel = fallback, speechFallback = null) }
             }
         }
+    }
+
+    /** Android can refuse its model at any time, so an ordinary one stands by: Nemotron if downloaded. */
+    private fun withFallback(primary: TextRecognizer, language: SpeechLanguage): TextRecognizer {
+        val standIn = SpeechModelCatalog.NEMOTRON_3_5.takeIf(speechModels::isInstalled) ?: SpeechModelCatalog.MOONSHINE_TINY
+        return FallbackRecognizer(
+            primary,
+            onFallback = { reason ->
+                if (reason != null) Log.w(TAG, "${primary.modelId} refused; using ${standIn.id}", reason)
+                _state.update { it.copy(speechFallback = standIn.takeIf { reason != null }) }
+            },
+        ) { TextRecognizer.create(standIn, context.assets, speechModels.dir(standIn), language) }
     }
 
     /** Speech thread. Swaps the transcriber's recognizer if the effective model or language changed. */
@@ -228,42 +257,18 @@ class TranscriptionController private constructor(private val context: Context) 
         scope.launch(speechThread) { transcriber?.let(::ensureRecognizer) }
     }
 
-    fun signIn(activity: Activity) {
-        if (_state.value.signingIn) return
-        _state.update { it.copy(signingIn = true, message = null) }
-        scope.launch {
-            val error = auth.signIn(activity)
-            _state.update { it.copy(signingIn = false, message = error) }
-            if (error == null) summarizeIfChanged()
-        }
-    }
-
-    fun signOut() {
-        scope.launch { auth.signOut() }
-        if (_state.value.summaryMode == SummaryMode.CLOUD) {
-            _state.update { it.copy(summary = null, summaryLabel = null) }
-        }
-    }
-
     fun giveConsent() {
         prefs.edit { putBoolean(KEY_CONSENT, true) }
         _state.update { it.copy(consentGiven = true) }
     }
 
-    /** Switches the summary between Gemini in the cloud and a model on this phone. */
-    fun setSummaryMode(mode: SummaryMode) {
-        if (_state.value.summaryMode == mode) return
-        prefs.edit { putString(KEY_SUMMARY_MODE, mode.name) }
-        _state.update {
-            it.copy(summaryMode = mode, message = it.message?.takeUnless { m -> m.startsWith(SUMMARY_ERROR) })
-        }
-        if (mode == SummaryMode.LOCAL) localModels.probe() else localModels.releaseEngine()
-        summarizedVersion = NEVER_SUMMARIZED
-        scope.launch { summarizeIfChanged() }
+    /** Turns on-device cleanup of transcript lines on or off; the original text is always kept. */
+    fun setCleanupEnabled(enabled: Boolean) {
+        if (_state.value.cleanupEnabled == enabled) return
+        prefs.edit { putBoolean(KEY_CLEANUP, enabled) }
+        cleanupFailures.clear()
+        _state.update { it.copy(cleanupEnabled = enabled) }
     }
-
-    /** Probes which on-device engine this phone has, for the Settings screen. */
-    fun checkLocalModel() = localModels.probe()
 
     fun downloadLocalModel() = localModels.download()
 
@@ -271,9 +276,7 @@ class TranscriptionController private constructor(private val context: Context) 
 
     fun deleteLocalModel() {
         localModels.delete()
-        if (_state.value.summaryMode == SummaryMode.LOCAL) {
-            _state.update { it.copy(summary = null, summaryLabel = null) }
-        }
+        _state.update { it.copy(summary = null, summaryLabel = null) }
     }
 
     /** Must be called while the app is visible (it starts the microphone foreground service). */
@@ -426,26 +429,24 @@ class TranscriptionController private constructor(private val context: Context) 
 
     private suspend fun summarizeIfChanged() {
         val s = _state.value
-        val summarizer: Summarizer = when (s.summaryMode) {
-            SummaryMode.CLOUD -> {
-                if (!s.firebaseConfigured || s.user == null) return
-                gemini
-            }
-            SummaryMode.LOCAL -> localModels.summarizer() ?: return
-        }
+        if (s.localModel != LocalModelState.Ready) return
         if (summarizedVersion == transcriptVersion || s.summarizing) return
         val text = transcript.toPromptText(registry)
         if (text.isBlank()) return
         val version = transcriptVersion
         _state.update { it.copy(summarizing = true) }
         try {
-            val summary = summarizer.summarize(text, System.currentTimeMillis())
+            val (label, summary) = localAi.withLock {
+                // Looked up under the lock: the model may have been deleted while waiting.
+                val summarizer = localModels.summarizer() ?: return
+                summarizer.label to summarizer.summarize(text, System.currentTimeMillis())
+            }
             summarizedVersion = version
             // A success supersedes an earlier summary error; leave other messages alone.
             _state.update {
                 it.copy(
                     summary = summary,
-                    summaryLabel = summarizer.label,
+                    summaryLabel = label,
                     message = it.message?.takeUnless { m -> m.startsWith(SUMMARY_ERROR) },
                 )
             }
@@ -454,13 +455,54 @@ class TranscriptionController private constructor(private val context: Context) 
         } catch (e: Exception) {
             Log.w(TAG, "Summary failed", e)
             val reason = when (e) {
-                is QuotaExceededException -> "Gemini quota reached; will retry"
                 is LiteRtLmJniException -> "the on-device model failed (${e.message})"
                 else -> e.message
             }
             _state.update { it.copy(message = "$SUMMARY_ERROR$reason") }
         } finally {
             _state.update { it.copy(summarizing = false) }
+        }
+    }
+
+    /**
+     * Runs for the life of the app, tidying one line at a time, newest first so that live
+     * lines win over a backlog. It only works while a screen is showing the state: Gemini
+     * Nano refuses background requests, and nobody is reading then anyway.
+     */
+    private suspend fun cleanLines() {
+        while (true) {
+            _state.first { nextToClean(it) != null }
+            _state.subscriptionCount.first { it > 0 }
+            val failed = localAi.withLock {
+                // Both may have changed while waiting for a summary to finish.
+                val line = nextToClean(_state.value) ?: return@withLock false
+                val cleaner = localModels.cleaner() ?: return@withLock false
+                val english = _state.value.speechLanguage == SpeechLanguage.ENGLISH
+                try {
+                    val cleaned = TranscriptCleanup.accept(line.text, cleaner.clean(line.text), english)
+                    cleanupDone += line.id
+                    if (cleaned != null && cleaned != line.text) {
+                        transcript.setCleaned(line.id, cleaned)
+                        publish()
+                    }
+                    false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Cleanup failed", e)
+                    cleanupFailures.merge(line.id, 1, Int::plus)
+                    true
+                }
+            }
+            // Busy, over quota or just sent to the background: the original stays visible.
+            delay(if (failed) CLEANUP_RETRY_MS else CLEANUP_PAUSE_MS)
+        }
+    }
+
+    private fun nextToClean(s: ConversationUiState): TranscriptLine? {
+        if (!s.cleanupEnabled || s.localModel != LocalModelState.Ready) return null
+        return s.lines.lastOrNull {
+            it.id !in cleanupDone && (cleanupFailures[it.id] ?: 0) < MAX_CLEANUP_FAILURES
         }
     }
 
@@ -475,11 +517,14 @@ class TranscriptionController private constructor(private val context: Context) 
 
     companion object {
         private const val TAG = "Transcription"
-        // New key: the local version's consent text differs from the Gemini-audio one.
         private const val KEY_CONSENT = "transcribe_consent_local"
-        private const val KEY_SUMMARY_MODE = "summary_mode"
         private const val KEY_SPEECH_MODEL = "speech_model"
         private const val KEY_SPEECH_LANGUAGE = "speech_language"
+        private const val KEY_CLEANUP = "clean_transcript"
+        private const val MAX_CLEANUP_FAILURES = 3
+        private const val CLEANUP_RETRY_MS = 10_000L
+        /** Lets a waiting summary take its turn between lines. */
+        private const val CLEANUP_PAUSE_MS = 50L
         private const val READ_BLOCK = 4096
         private const val PUMP_INTERVAL_MS = 200L
         /** -54 dBFS: below this the microphone is treated as delivering nothing. */

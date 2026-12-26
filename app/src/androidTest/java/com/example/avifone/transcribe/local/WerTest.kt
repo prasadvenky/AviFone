@@ -69,15 +69,24 @@ class WerTest {
 
     /** Models whose files exist on this device, in catalogue order. */
     private fun installedModels(): List<SpeechModel> = SpeechModelCatalog.ALL.filter { model ->
-        model.builtIn || model.installedFiles.all { File(File(app.filesDir, "models/speech/${model.id}"), it.name).length() == it.sizeBytes }
+        // Gemini Nano only answers a visible app, so it has its own test.
+        !model.fromSystem && (model.builtIn || model.installedFiles.all { File(File(app.filesDir, "models/speech/${model.id}"), it.name).length() == it.sizeBytes })
     }
 
     @Test
-    fun wordErrorRatePerInstalledModel() {
+    fun wordErrorRatePerInstalledModel() = measure(installedModels())
+
+    /** Needs the phone unlocked: the test opens AviFone. Skipped where Android lacks the model. */
+    @Test
+    fun wordErrorRateOfGeminiNano() = NanoSpeechTest.withNanoOnScreen {
+        measure(listOf(SpeechModelCatalog.MOONSHINE_TINY, SpeechModelCatalog.GEMINI_NANO))
+    }
+
+    private fun measure(models: List<SpeechModel>) {
         val clips = readManifest()
         val audio = clips.map { it.file }.distinct().associateWith(::readWav16k)
         val results = mutableMapOf<String, Double>()
-        for (model in installedModels()) {
+        for (model in models) {
             val dir = File(app.filesDir, "models/speech/${model.id}")
             val recognizer = TextRecognizer.create(model, app.assets, dir, SpeechLanguage.ENGLISH)
             var errors = 0

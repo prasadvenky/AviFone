@@ -39,4 +39,14 @@ class TranscriptTest {
         assertTrue(lines[1], lines[1].endsWith("Speaker 2: hi"))
         assertTrue(lines[2], lines[2].endsWith("Priya: it's me again"))
     }
+
+    @Test
+    fun cleaningKeepsTheOriginalForTheSummary() {
+        val t = Transcript()
+        t.add("S1", "um hello", 0, 1_000)
+        t.setCleaned(t.all.single().id, "Hello.")
+        t.setCleaned(99, "gone")
+        assertEquals("Hello.", t.all.single().cleaned)
+        assertTrue(t.toPromptText(SpeakerRegistry()).endsWith(": um hello"))
+    }
 }

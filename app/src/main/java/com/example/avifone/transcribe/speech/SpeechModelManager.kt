@@ -5,6 +5,9 @@ import android.content.Context
 import android.util.Log
 import com.example.avifone.transcribe.LocalModelState
 import com.example.avifone.transcribe.llm.ResumableDownloader
+import com.example.avifone.transcribe.local.NanoSpeechRecognizer
+import com.google.mlkit.genai.common.DownloadStatus
+import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.BufferedInputStream
@@ -35,21 +39,61 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
     private val jobs = mutableMapOf<String, Job>()
 
     private val _states = MutableStateFlow(SpeechModelCatalog.ALL.associate { it.id to stateFromDisk(it) })
-    /** Model id -> lifecycle state, for every catalogue entry. */
+    /** Model id -> lifecycle state. A system model that this phone lacks has no entry. */
     val states: StateFlow<Map<String, LocalModelState>> = _states
 
     /** Where a downloadable model's files live. */
     fun dir(model: SpeechModel): File = File(root, model.id)
 
-    /** True for the built-in model and for downloads that completed. */
+    /** True for the built-in model, for downloads that completed, and for a system model that is ready. */
     fun isInstalled(model: SpeechModel): Boolean =
-        model.builtIn || model.installedFiles.all { File(dir(model), it.name).length() == it.sizeBytes }
+        if (model.fromSystem) _states.value[model.id] == LocalModelState.Ready
+        else model.builtIn || model.installedFiles.all { File(dir(model), it.name).length() == it.sizeBytes }
 
     /** This phone's RAM in MB, to warn before loading a model it can't hold. */
     val totalRamMb: Int by lazy {
         val info = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
         (info.totalMem / (1024 * 1024)).toInt()
+    }
+
+    private var systemLanguage = SpeechLanguage.ENGLISH
+
+    /** Asks Android whether it has its speech model for [language]. */
+    fun probeSystem(language: SpeechLanguage) {
+        systemLanguage = language
+        val id = SpeechModelCatalog.GEMINI_NANO.id
+        if (jobs[id]?.isActive == true) return
+        scope.launch {
+            val status = try {
+                withTimeoutOrNull(10_000) { NanoSpeechRecognizer.client(language).use { it.checkStatus() } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.i(TAG, "Gemini Nano speech not reachable: ${e.message}")
+                null
+            }
+            if (language != systemLanguage || jobs[id]?.isActive == true) return@launch
+            when (status) {
+                FeatureStatus.AVAILABLE -> set(id, LocalModelState.Ready)
+                FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING -> set(id, LocalModelState.NotDownloaded(0, null))
+                else -> _states.update { it - id }
+            }
+        }
+    }
+
+    private suspend fun downloadSystem(model: SpeechModel) {
+        set(model.id, LocalModelState.Downloading(0, null))
+        NanoSpeechRecognizer.client(systemLanguage).use { client ->
+            client.download().collect { status ->
+                when (status) {
+                    is DownloadStatus.DownloadProgress ->
+                        set(model.id, LocalModelState.Downloading(status.totalBytesDownloaded, null))
+                    is DownloadStatus.DownloadFailed -> throw status.e
+                    else -> Unit
+                }
+            }
+        }
     }
 
     fun download(id: String) {
@@ -63,6 +107,7 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
                 when (source) {
                     is ModelSource.Files -> downloadFiles(model, source)
                     is ModelSource.Archive -> downloadArchive(model, source)
+                    ModelSource.System -> downloadSystem(model)
                 }
                 set(id, LocalModelState.Ready)
             } catch (e: CancellationException) {
@@ -80,14 +125,14 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
         job.cancel()
         scope.launch {
             job.join()
-            SpeechModelCatalog.byId(id)?.let { set(id, stateFromDisk(it)) }
+            SpeechModelCatalog.byId(id)?.let { if (it.fromSystem) probeSystem(systemLanguage) else set(id, stateFromDisk(it)) }
         }
     }
 
     /** Removes a downloaded model (and any partial download) from this phone. */
     fun delete(id: String) {
         val model = SpeechModelCatalog.byId(id) ?: return
-        if (model.builtIn) return
+        if (model.builtIn || model.fromSystem) return
         val job = jobs.remove(id)
         job?.cancel()
         scope.launch {
@@ -175,13 +220,14 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
     }
 
     private fun stateFromDisk(model: SpeechModel): LocalModelState =
-        if (isInstalled(model)) LocalModelState.Ready else LocalModelState.NotDownloaded(resumeBytes(model), model.downloadBytes)
+        if (model.fromSystem) LocalModelState.Probing
+        else if (isInstalled(model)) LocalModelState.Ready else LocalModelState.NotDownloaded(resumeBytes(model), model.downloadBytes)
 
     /** Bytes already on disk that a resumed download won't fetch again. */
     private fun resumeBytes(model: SpeechModel): Long {
         val dir = dir(model)
         return when (val s = model.source) {
-            null -> 0L
+            null, ModelSource.System -> 0L
             is ModelSource.Files -> s.files.sumOf { f ->
                 val dest = File(dir, f.name)
                 if (dest.length() == f.sizeBytes) f.sizeBytes else File(dir, f.name + ".part").length()

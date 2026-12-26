@@ -16,8 +16,8 @@ import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 
 /**
- * Turns one utterance (16 kHz mono, already cut by the VAD) into text. Implementations wrap a
- * sherpa-onnx recognizer; none is thread-safe, so [LocalTranscriber] calls them from the speech
+ * Turns one utterance (16 kHz mono, already cut by the VAD) into text. Most implementations
+ * wrap a sherpa-onnx recognizer; none is thread-safe, so [LocalTranscriber] calls them from the speech
  * thread only. Loading can take seconds for the larger models.
  */
 interface TextRecognizer : AutoCloseable {
@@ -42,6 +42,7 @@ interface TextRecognizer : AutoCloseable {
             when (model.kind) {
                 SpeechModelKind.MOONSHINE -> MoonshineRecognizer(assets, model.id)
                 SpeechModelKind.WHISPER -> WhisperRecognizer(dir, model.id, language)
+                SpeechModelKind.NANO -> NanoSpeechRecognizer(model.id, language)
                 SpeechModelKind.NEMOTRON -> NemotronRecognizer(dir, model.id, language)
             }
 

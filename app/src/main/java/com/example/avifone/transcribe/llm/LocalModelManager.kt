@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.avifone.transcribe.LocalEngine
 import com.example.avifone.transcribe.LocalModelState
 import com.example.avifone.transcribe.Summarizer
+import com.example.avifone.transcribe.TranscriptCleaner
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.CancellationException
@@ -42,7 +43,7 @@ class LocalModelManager(private val context: Context, private val scope: Corouti
     private val _state = MutableStateFlow<LocalModelState>(LocalModelState.Probing)
     val state: StateFlow<LocalModelState> = _state
 
-    /** Display name of whatever LOCAL mode runs on this phone. */
+    /** Display name of whatever Local AI runs on this phone. */
     val modelName: String
         get() = if (_engine.value == LocalEngine.NANO) "Gemini Nano" else model.displayName
 
@@ -166,6 +167,9 @@ class LocalModelManager(private val context: Context, private val scope: Corouti
             LocalEngine.NONE -> null
         }
     }
+
+    /** The same model as [summarizer], for cleaning transcript lines. */
+    fun cleaner(): TranscriptCleaner? = summarizer() as? TranscriptCleaner
 
     /** Frees the loaded LiteRT-LM engine (after any summary in flight on its thread). */
     fun releaseEngine() {

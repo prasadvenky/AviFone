@@ -5,8 +5,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Lenient reader for a model's summary answer. Gemini returns clean JSON thanks to its
- * response schema; the small on-device models may wrap it in code fences, think tags or
+ * Lenient reader for a model's summary answer. The small on-device models may wrap it in code fences, think tags or
  * prose, or ignore the format entirely. This never throws: at worst the text's lines
  * become the key points.
  */

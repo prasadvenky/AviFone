@@ -1,6 +1,5 @@
 package com.example.avifone.ui
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
@@ -31,7 +28,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,28 +47,21 @@ import com.example.avifone.transcribe.speech.SpeechLanguage
 import com.example.avifone.transcribe.speech.SpeechModel
 import com.example.avifone.transcribe.speech.SpeechModelCatalog
 
-/** Account and storage settings: Google sign-out, the speech model, and the Local AI model file. */
+/** The speech model and its language, and the Local AI model file. */
 @Composable
 fun SettingsScreen(controller: TranscriptionController) {
     val state by controller.state.collectAsStateWithLifecycle()
-    val activity = LocalActivity.current
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDeleteSpeech by remember { mutableStateOf<SpeechModel?>(null) }
-
-    // Find out what Local AI would use here, even if the user hasn't chosen it yet.
-    LaunchedEffect(Unit) { controller.checkLocalModel() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SectionTitle("Google account") }
-        item { AccountCard(state, onSignIn = { activity?.let(controller::signIn) }, onSignOut = controller::signOut) }
-
         item { SectionTitle("Speech model") }
-        items(SpeechModelCatalog.ALL, key = { it.id }) { model ->
+        items(SpeechModelCatalog.ALL.filter { it.id in state.speechModels }, key = { it.id }) { model ->
             SpeechModelCard(
                 model = model,
                 state = state,
@@ -99,7 +88,8 @@ fun SettingsScreen(controller: TranscriptionController) {
                     supportingContent = {
                         Text(
                             "Speech is transcribed on this phone (Silero VAD, the speech model chosen " +
-                                "above, NeMo SpeakerNet for speaker labels). Audio never leaves the device."
+                                "above, NeMo SpeakerNet for speaker labels) and summarized on it. Audio and text " +
+                                "never leave the device; there is no account and no cloud service."
                         )
                     },
                     leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
@@ -161,35 +151,6 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun AccountCard(state: ConversationUiState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
-    val user = state.user
-    SettingsCard(
-        icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
-        headline = when {
-            !state.firebaseConfigured -> "Firebase isn't set up in this build"
-            user == null -> "Not signed in"
-            else -> user.email ?: user.name ?: "Google user"
-        },
-        supporting = if (state.firebaseConfigured) {
-            "Used only for Cloud AI summaries. Transcription and Local AI need no account."
-        } else {
-            "Add app/google-services.json and rebuild to enable Cloud AI summaries."
-        },
-    ) {
-        when {
-            !state.firebaseConfigured -> Unit
-            user == null -> TextButton(onClick = onSignIn, enabled = !state.signingIn) {
-                Text(if (state.signingIn) "Signing in…" else "Sign in with Google")
-            }
-            else -> TextButton(onClick = onSignOut) {
-                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null)
-                Text("  Sign out")
-            }
-        }
-    }
-}
-
-@Composable
 private fun ModelCard(state: ConversationUiState, onDownload: () -> Unit, onDelete: () -> Unit) {
     val nano = state.localEngine == LocalEngine.NANO
     val model = state.localModel
@@ -238,6 +199,13 @@ private fun SpeechModelCard(
     val active = state.activeSpeechModel == model
     val status = when {
         model.builtIn -> "Included in the app."
+        model.fromSystem -> when (modelState) {
+            LocalModelState.Ready -> "Ready. Stored and updated by Android."
+            LocalModelState.Probing -> "Checking this device…"
+            is LocalModelState.Downloading -> "Android is downloading it… ${Math.round(modelState.bytes / 1_000_000.0)} MB so far"
+            is LocalModelState.Failed -> "Download failed: ${modelState.reason}"
+            else -> "Android needs to download it once."
+        }
         modelState == LocalModelState.Ready -> "Downloaded · ${Math.round(model.installedBytes / 1_000_000.0)} MB in app storage."
         modelState is LocalModelState.Downloading -> {
             val total = modelState.totalBytes ?: model.downloadBytes
@@ -275,10 +243,15 @@ private fun SpeechModelCard(
                         }
                         if (modelState is LocalModelState.Downloading) {
                             val total = modelState.totalBytes ?: model.downloadBytes
-                            LinearProgressIndicator(
-                                progress = { (modelState.bytes.toDouble() / total.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                            )
+                            val bar = Modifier.fillMaxWidth().padding(top = 6.dp)
+                            if (total > 0) {
+                                LinearProgressIndicator(
+                                    progress = { (modelState.bytes.toDouble() / total).toFloat().coerceIn(0f, 1f) },
+                                    modifier = bar,
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = bar)
+                            }
                         }
                     }
                 },
@@ -290,7 +263,8 @@ private fun SpeechModelCard(
                 horizontalArrangement = Arrangement.End,
             ) {
                 when {
-                    model.builtIn -> Unit
+                    model.builtIn || modelState == LocalModelState.Probing -> Unit
+                    model.fromSystem && modelState == LocalModelState.Ready -> Unit
                     modelState == LocalModelState.Ready -> TextButton(onClick = onDelete) {
                         Icon(Icons.Filled.Delete, contentDescription = null)
                         Text("  Delete")
@@ -299,7 +273,7 @@ private fun SpeechModelCard(
                         modelState == LocalModelState.Installing -> TextButton(onClick = onCancel) { Text("Cancel") }
                     modelState is LocalModelState.NotDownloaded && modelState.resumeBytes > 0 ->
                         TextButton(onClick = onDownload) { Text("Resume download") }
-                    else -> TextButton(onClick = onDownload) { Text("Download ${model.downloadMb} MB") }
+                    else -> TextButton(onClick = onDownload) { Text(if (model.fromSystem) "Download" else "Download ${model.downloadMb} MB") }
                 }
             }
         }
@@ -314,7 +288,8 @@ private fun LanguageCard(language: SpeechLanguage, onLanguage: (SpeechLanguage) 
         icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
         headline = "Language",
         supporting = "English suits Indian English. Detect lets Nemotron and Whisper decide per " +
-            "utterance, which also handles Hindi mixed with English. Moonshine tiny is English only.",
+            "utterance, which also handles Hindi mixed with English. Moonshine tiny is English only, " +
+            "and Gemini Nano speech uses English when set to detect.",
     ) {
         Box {
             TextButton(onClick = { open = true }) {

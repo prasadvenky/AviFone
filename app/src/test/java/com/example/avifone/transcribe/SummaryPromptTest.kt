@@ -42,14 +42,6 @@ class SummaryPromptTest {
     }
 
     @Test
-    fun cloudPromptKeepsTheInstructionsAndTranscript() {
-        val p = SummaryPrompt.cloud("[10:00] Ana: hi")
-        assertTrue(p.contains("Summarize it for someone who just joined."))
-        assertTrue(p.endsWith("[10:00] Ana: hi"))
-        assertFalse(p.contains(SummaryPrompt.JSON_INSTRUCTION))
-    }
-
-    @Test
     fun localPromptAsksForJsonAndIsBounded() {
         val p = SummaryPrompt.local(transcript + "\n" + "y".repeat(20_000))
         assertTrue(p.contains(SummaryPrompt.JSON_INSTRUCTION))

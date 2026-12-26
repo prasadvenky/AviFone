@@ -9,22 +9,13 @@ data class ConversationSummary(
 
 /** Turns the last 15 minutes of transcript text into a [ConversationSummary]. */
 interface Summarizer {
-    /** Short name shown next to the summary, e.g. "Gemini (cloud)". */
+    /** Short name shown next to the summary, e.g. "Gemini Nano · on device". */
     val label: String
 
     suspend fun summarize(transcript: String, nowMs: Long): ConversationSummary
 }
 
-/** Where the summary is written: by Gemini in the cloud, or by a model on this phone. */
-enum class SummaryMode {
-    CLOUD, LOCAL;
-
-    companion object {
-        fun fromPref(value: String?): SummaryMode? = entries.firstOrNull { it.name == value }
-    }
-}
-
-/** Which on-device engine the LOCAL mode uses on this phone. */
+/** Which on-device engine writes summaries and cleans the transcript on this phone. */
 enum class LocalEngine {
     /** Not probed yet. */
     NONE,
