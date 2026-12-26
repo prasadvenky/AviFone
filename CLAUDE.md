@@ -144,7 +144,7 @@ xcodebuild test  -project AviFone.xcodeproj -scheme AviFone -destination "$D" -o
 - **`SpeechService`** is an actor on its own serial queue because sherpa-onnx blocks and isn't thread-safe. Its methods never suspend, so calls can't interleave. `LiteRTTextModel` works the same way.
 - **`TranscriptionController`** starts reading the microphone before the models are loaded and decodes from an unbounded queue. `SessionClock` keeps line times right across interruptions.
 - **LiteRT-LM uses the CPU only**: iOS kills GPU work in the background. Qwen3 0.6B needs its own cleanup prompt with the examples as chat turns (`LiteRTTextModel.clean`); with Android's prompt it repeated the examples.
-- **`LLMCatalog` pins a Hugging Face commit**, not `main`: the file on `main` was replaced on 2026-10-31.
+- **`LLMCatalog` pins a Hugging Face commit**, not `main`, like Android's `ModelCatalog.kt`: the file on `main` was replaced on 2026-10-31, which broke the download in Android 4.2 and earlier.
 - **Never put `.textSelection` on a `List` row that has buttons**: it swallows their taps.
 - **Speech models** come from `scripts/fetch-speech-models.sh` (a build phase; cache in `ios/.speech-models/`). Its pins must match `speechPins` in `android/app/build.gradle.kts`.
 - The simulator can't test latency, headphones, Bluetooth, interruptions or background limits. Use a phone for those.

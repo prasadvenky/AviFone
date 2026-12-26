@@ -21,6 +21,7 @@ data class LlmModel(
  * Models hosted by the LiteRT community on Hugging Face. Only ungated repositories work
  * here, since the phone downloads anonymously (Gemma 3 needs a licence click and a token).
  * Size and hash come from the `x-linked-size` / `x-linked-etag` headers of the resolve URL.
+ * URLs name a commit, not `main`: upstream replaces files there, and then the pin fails.
  */
 object ModelCatalog {
 
@@ -29,7 +30,7 @@ object ModelCatalog {
         id = "qwen3-0.6b-int4",
         displayName = "Qwen3 0.6B",
         fileName = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
-        url = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+        url = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/e6bb3e4a1eb3f663153f0c1c12b735d64be657a7/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
         sizeBytes = 344_671_744L,
         sha256 = "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856",
         contextTokens = 4096,
