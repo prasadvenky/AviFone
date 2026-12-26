@@ -1,0 +1,9 @@
+// The widget extension with the Live Activity.
+
+PRODUCT_NAME = AviFoneWidgets
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID).widgets
+INFOPLIST_FILE = AviFoneWidgets/Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = AviFone
+APPLICATION_EXTENSION_API_ONLY = YES
+SKIP_INSTALL = YES
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks

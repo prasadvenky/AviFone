@@ -15,7 +15,7 @@ Headless, for scripts and smoke tests (prints what the GUI would show):
 
     .venv/bin/python tools/live_tester.py --headless 30 --models nemotron-3.5-560ms whisper-small
 
-Models are the ones staged under .gradle/speech-models/desktop/ (tools/README.md).
+Models are the ones staged under android/.gradle/speech-models/desktop/ (tools/README.md).
 """
 import argparse
 import os
@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eval_asr  # noqa: E402  (same folder; shares the pipeline with the WER harness)
 from eval_asr import MAX_SEGMENT, MODELS, PRE_ROLL, SAMPLE_RATE, WINDOW, Recognizer, make_vad  # noqa: E402
 
-DEFAULT_MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".gradle", "speech-models", "desktop")
+DEFAULT_MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "android", ".gradle", "speech-models", "desktop")
 LANGUAGES = ["en", "hi", "auto"]
 HISTORY_SECONDS = 16          # ring of recent audio that pre-roll is cut from
 MIN_SEGMENT_SAMPLES = SAMPLE_RATE // 10   # LocalTranscriber drops shorter VAD segments (Whisper crashes)

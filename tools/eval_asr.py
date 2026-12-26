@@ -204,7 +204,7 @@ NORMALIZE = jiwer.Compose([
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", required=True, choices=MODELS)
-    ap.add_argument("--model-dir", default=os.path.join(os.path.dirname(__file__), "..", ".gradle", "speech-models", "desktop"))
+    ap.add_argument("--model-dir", default=os.path.join(os.path.dirname(__file__), "..", "android", ".gradle", "speech-models", "desktop"))
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--audio-dir", help="base for relative audio paths (default: the manifest's folder)")
     ap.add_argument("--language", default="en", help="en, hi, ... or auto (ignored by moonshine-tiny)")

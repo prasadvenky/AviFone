@@ -1,11 +1,22 @@
 # AviFone
 
-An Android app that plays the phone's microphone live into your headphones with very low
+An app for Android and iOS that plays the phone's microphone live into your headphones with very low
 delay and minimal jitter. It has a volume slider and an optional ambient-sound reducer, and
 keeps working with the screen off. A second tab transcribes the conversation around you on
 the phone itself, shows who said what in a different color for each of up to 4 speakers, and
 keeps a running summary of the last 15 minutes, also written on the phone. Nothing is sent to a cloud service and there is no account. A bottom navigation
 bar switches between Listen, Transcribe and Settings.
+
+| Folder | Contents |
+|---|---|
+| [`android/`](android/) | The Android app (Kotlin, Jetpack Compose, C++) |
+| [`ios/`](ios/README.md) | The iOS app (Swift, SwiftUI, C++) |
+| `tools/` | Desktop harness that measures the speech models |
+| `design/` | Icon artwork |
+
+The features below describe the Android app. The iOS app has the same ones, with Apple's
+counterparts where Android provides the service; [ios/README.md](ios/README.md) lists the
+differences and how to build it.
 
 ## Features
 
@@ -91,7 +102,13 @@ usage and performance metrics; those don't include the content.
 - Headphones, for the Listen tab
 - Internet once, to download models. After that everything works offline
 
-## Building
+## Building the Android app
+
+Everything here runs in `android/`:
+
+```bash
+cd android
+```
 
 To set up the Android SDK, NDK and Android Studio on Linux without root:
 
@@ -117,7 +134,9 @@ compileSdk 37. The first build needs internet, to download the speech models.
 The release build is currently signed with the local debug key so it can be side-loaded.
 Configure your own release keystore before publishing.
 
-## Project layout
+## Android project layout
+
+Paths are relative to `android/`, except `tools/`.
 
 | Path | Purpose |
 |---|---|

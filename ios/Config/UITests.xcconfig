@@ -1,0 +1,5 @@
+// UI tests, which drive the app from outside.
+
+PRODUCT_NAME = AviFoneUITests
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID).uitests
+TEST_TARGET_NAME = AviFone
