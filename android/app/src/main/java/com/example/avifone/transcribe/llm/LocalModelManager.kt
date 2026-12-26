@@ -90,7 +90,7 @@ class LocalModelManager(private val context: Context, private val scope: Corouti
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Model download failed", e)
+                Log.w(TAG, "Model download failed: ${e.javaClass.simpleName}", e)
                 _state.value = LocalModelState.Failed(e.message ?: e.javaClass.simpleName, partFile.length())
             }
         }

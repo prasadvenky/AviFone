@@ -5,7 +5,9 @@ import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import com.example.avifone.AudioEngine
+import com.example.avifone.DownloadNotice
 import com.example.avifone.ListenController
+import com.example.avifone.ModelDownloadService
 import com.example.avifone.transcribe.llm.LocalModelManager
 import com.example.avifone.transcribe.local.FallbackRecognizer
 import com.example.avifone.transcribe.local.LocalTranscriber
@@ -27,7 +29,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -156,10 +160,33 @@ class TranscriptionController private constructor(private val context: Context) 
                 applyRecognizer()
             }
         }
+        scope.launch {
+            // Keeps the network while a model downloads and the app isn't on screen.
+            _state.map(::downloadNotice).distinctUntilChanged().collect { ModelDownloadService.show(context, it) }
+        }
         scope.launch { cleanLines() }
         speechModels.probeSystem(_state.value.speechLanguage)
         localModels.probe()
         forgetCloudSettings()
+    }
+
+    /** The downloads this app runs itself; Android fetches the Gemini Nano models on its own. */
+    private fun downloadNotice(state: ConversationUiState): DownloadNotice? {
+        val busy = buildList {
+            for ((id, model) in state.speechModels) {
+                if (id != SpeechModelCatalog.GEMINI_NANO.id) add((SpeechModelCatalog.byId(id)?.displayName ?: id) to model)
+            }
+            if (state.localEngine == LocalEngine.LITERT) add(state.localModelName to state.localModel)
+        }.filter { (_, model) ->
+            model is LocalModelState.Downloading || model == LocalModelState.Verifying || model == LocalModelState.Installing
+        }
+        if (busy.isEmpty()) return null
+        val downloads = busy.mapNotNull { it.second as? LocalModelState.Downloading }
+        val total = downloads.sumOf { it.totalBytes ?: 0L }
+        return DownloadNotice(
+            modelNames = busy.joinToString { it.first },
+            percent = if (total > 0) (downloads.sumOf { it.bytes } * 100 / total).toInt() else null,
+        )
     }
 
     /** Versions before 4.0 had Cloud AI; drop its setting and any stored Google sign-in. */

@@ -1,7 +1,11 @@
 package com.example.avifone.transcribe.llm
 
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -24,14 +28,36 @@ class ResumableDownloaderTest {
     private lateinit var server: HttpServer
     private var honourRange = true
     private var lastRange: String? = null
+    private var requests = 0
+    /** This many requests are cut off after [CUT] bytes. */
+    private var cutRequests = 0
+    private var status: Int? = null
 
     @Before
     fun startServer() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        serve()
+    }
+
+    private fun serve() {
         server.createContext("/model") { ex ->
             lastRange = ex.requestHeaders.getFirst("Range")
             val from = lastRange?.takeIf { honourRange }?.removePrefix("bytes=")?.removeSuffix("-")?.toInt()
+            requests++
             when {
+                status != null -> {
+                    ex.sendResponseHeaders(status!!, -1)
+                    ex.close()
+                }
+                cutRequests > 0 -> {
+                    cutRequests--
+                    val start = from ?: 0
+                    if (from != null) ex.responseHeaders.add("Content-Range", "bytes $from-${data.size - 1}/${data.size}")
+                    ex.sendResponseHeaders(if (from == null) 200 else 206, (data.size - start).toLong())
+                    ex.responseBody.write(data, start, CUT)
+                    ex.responseBody.flush()
+                    ex.close()  // short of the announced length, so the connection breaks
+                }
                 from == null -> {
                     ex.sendResponseHeaders(200, data.size.toLong())
                     ex.responseBody.use { it.write(data) }
@@ -91,6 +117,56 @@ class ResumableDownloaderTest {
     }
 
     @Test
+    fun resumesByItselfWhenTheConnectionBreaks() = runBlocking {
+        cutRequests = 3
+        ResumableDownloader(retryDelaysMs = listOf(1)).download(url(), dest(), part(), data.size.toLong()) { _, _ -> }
+        assertEquals(4, requests)
+        assertEquals("bytes=${3 * CUT}-", lastRange)
+        assertArrayEquals(data, dest().readBytes())
+    }
+
+    @Test
+    fun doesNotRetryAnHttpError() = runBlocking {
+        status = 404
+        try {
+            ResumableDownloader(retryDelaysMs = listOf(1, 1)).download(url(), dest(), part(), null) { _, _ -> }
+            fail("expected an IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("404"))
+        }
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun givesUpSoonWhenOffline() = runBlocking {
+        server.stop(0)
+        try {
+            // Would wait a minute if it got as far as the third retry.
+            withTimeout(10_000) {
+                ResumableDownloader(retryDelaysMs = listOf(1, 1, 60_000)).download(url(), dest(), part(), null) { _, _ -> }
+            }
+            fail("expected an IOException")
+        } catch (_: IOException) {
+        }
+    }
+
+    @Test
+    fun keepsTryingWhenPatient() = runBlocking {
+        val port = server.address.port
+        server.stop(0)
+        val download = async(Dispatchers.IO) {
+            ResumableDownloader(retryDelaysMs = List(100) { 50L })
+                .download("http://127.0.0.1:$port/model", dest(), part(), data.size.toLong(), patient = true) { _, _ -> }
+        }
+        delay(500)  // well past the retries an impatient download gets
+        assertTrue(download.isActive)
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0)
+        serve()
+        download.await()
+        assertArrayEquals(data, dest().readBytes())
+    }
+
+    @Test
     fun failsOnSizeMismatch() = runBlocking {
         try {
             ResumableDownloader().download(url(), dest(), part(), data.size.toLong() + 1) { _, _ -> }
@@ -106,7 +182,7 @@ class ResumableDownloaderTest {
     fun verifiesTheChecksumBeforeTheFileIsMovedIntoPlace() = runBlocking {
         val good = File(tmp.root, "copy.bin").apply { writeBytes(data) }.let(ResumableDownloader::sha256)
         var verifying = false
-        ResumableDownloader().download(url(), dest(), part(), data.size.toLong(), good, { verifying = true }) { _, _ -> }
+        ResumableDownloader().download(url(), dest(), part(), data.size.toLong(), good, onVerify = { verifying = true }) { _, _ -> }
         assertTrue(verifying)
         assertArrayEquals(data, dest().readBytes())
 
@@ -119,6 +195,10 @@ class ResumableDownloaderTest {
         }
         assertFalse(dest().exists())
         assertFalse(part().exists())
+    }
+
+    private companion object {
+        const val CUT = 200_000
     }
 
     @Test
