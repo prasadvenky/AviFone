@@ -95,8 +95,8 @@ android {
         applicationId = "com.example.avifone"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "4.0"
+        versionCode = 7
+        versionName = "4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         externalNativeBuild {
