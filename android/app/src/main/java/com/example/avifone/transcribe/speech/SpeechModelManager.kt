@@ -114,7 +114,8 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Download of ${model.id} failed", e)
+                // Named here because Log leaves out the stack trace of an UnknownHostException.
+                Log.w(TAG, "Download of ${model.id} failed: ${e.javaClass.simpleName}", e)
                 set(id, LocalModelState.Failed(e.message ?: e.javaClass.simpleName, resumeBytes(model)))
             }
         }
@@ -157,6 +158,7 @@ class SpeechModelManager(private val context: Context, private val scope: Corout
             set(model.id, LocalModelState.Downloading(doneBefore + part.length(), total))
             downloader.download(
                 file.url, dest, part, file.sizeBytes, file.sha256,
+                patient = doneBefore > 0,  // the network worked for the previous file
                 onVerify = { set(model.id, LocalModelState.Verifying) },
             ) { bytes, _ ->
                 set(model.id, LocalModelState.Downloading(doneBefore + bytes, total))

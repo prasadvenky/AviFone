@@ -7,4 +7,7 @@
     <string name="notification_title_both">Listening and transcribing</string>
     <string name="notification_text_transcribing">Microphone → Gemini transcription</string>
     <string name="notification_stop">Stop</string>
+    <string name="download_channel">Model downloads</string>
+    <string name="download_title">Downloading %1$s</string>
+    <string name="download_installing">Checking and installing…</string>
 </resources>
