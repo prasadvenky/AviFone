@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Headphones around transcript lines: Listen and Transcribe. Drawn on a 512 grid that maps to the 72dp the launcher shows of the 108dp layer
+     (nudged up 10 units to centre it); the mark stays inside the 66dp safe zone.
+     Source: design/icons/2-headphones-lines.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="16.6">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="30"
+            android:strokeLineCap="round"
+            android:pathData="M140,300 V276 A116,116 0 0 1 372,276 V300" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M136,276 h8 a26,26 0 0 1 26,26 v60 a26,26 0 0 1 -26,26 h-8 a26,26 0 0 1 -26,-26 v-60 a26,26 0 0 1 26,-26 z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M368,276 h8 a26,26 0 0 1 26,26 v60 a26,26 0 0 1 -26,26 h-8 a26,26 0 0 1 -26,-26 v-60 a26,26 0 0 1 26,-26 z" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#F08A4B"
+            android:strokeWidth="20"
+            android:strokeLineCap="round"
+            android:pathData="M216,300 H296" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="20"
+            android:strokeLineCap="round"
+            android:pathData="M216,336 H296 M216,372 H260" />
+    </group>
+</vector>
