@@ -11,7 +11,7 @@ There are two native apps with the same three tabs, Listen, Transcribe and Setti
 |---|---|---|
 | Needs | Android 8.0 or newer | iOS 26 or newer, iPhone or iPad |
 | Get it | APK from [Releases](https://github.com/prasadvenky/AviFone/releases) | [Build it with Xcode](ios/README.md) |
-| Status | Released, 4.2 | New, 1.0; tested only in the simulator so far |
+| Status | Released, 4.3 | New, 1.0; tested only in the simulator so far |
 | Developer guide | [android/README.md](android/README.md) | [ios/README.md](ios/README.md) |
 
 ## Features

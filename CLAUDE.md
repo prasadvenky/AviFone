@@ -24,7 +24,7 @@ AviFone is an app with a bottom navigation bar of three destinations:
 
 Both features keep running with the screen off. The audio path is native C++ (Oboe); the UI, session logic and Gemini calls are Kotlin/Compose.
 
-Branches: `main` carries both apps (Android 4.2, versionCode 8; iOS 1.0, added after `v4.2` in pull request #1; fully local since 4.0: Cloud AI, Google sign-in and Firebase were removed after 3.2, tag `v3.2`). The superseded design where Gemini transcribed audio in the cloud is commit `957c419` (the former `AI-Addition` branch, since deleted). `Local-S2T` was the Android development branch up to 4.2 and predates the move to `android/`; bring it up to date with `main` before using it.
+Branches: `main` carries both apps (Android 4.3, versionCode 9; iOS 1.0, added after `v4.2` in pull request #1; fully local since 4.0: Cloud AI, Google sign-in and Firebase were removed after 3.2, tag `v3.2`). The superseded design where Gemini transcribed audio in the cloud is commit `957c419` (the former `AI-Addition` branch, since deleted). `Local-S2T` was the Android development branch up to 4.2 and predates the move to `android/`; bring it up to date with `main` before using it.
 
 ## Environment and commands
 
